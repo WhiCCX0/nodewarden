@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { Eye, EyeOff, Send, X } from 'lucide-preact';
+import { Send, X } from 'lucide-preact';
+import PasswordVisibilityToggle from '@/components/PasswordVisibilityToggle';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
 import { t } from '@/lib/i18n';
 
@@ -45,9 +46,7 @@ export default function RecoverTwoFactorPage(props: RecoverTwoFactorPageProps) {
                 autoComplete="current-password"
                 onInput={(e) => props.onChange({ ...props.values, password: (e.currentTarget as HTMLInputElement).value })}
               />
-              <button type="button" className="eye-btn" onClick={() => setShowPassword((v) => !v)}>
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
+              <PasswordVisibilityToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />
             </div>
           </label>
 

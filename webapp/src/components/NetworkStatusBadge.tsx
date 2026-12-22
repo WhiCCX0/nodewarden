@@ -70,8 +70,8 @@ export default function NetworkStatusBadge() {
   return (
     <span
       className={`network-status-badge ${status}`}
+      role="status"
       title={label}
-      aria-label={label}
       aria-live="polite"
     >
       <Icon size={14} aria-hidden="true" />

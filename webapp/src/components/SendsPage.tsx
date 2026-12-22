@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
+import { CheckCheck, ChevronLeft, Copy, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
+import PasswordVisibilityToggle from '@/components/PasswordVisibilityToggle';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
 import type { Send, SendDraft } from '@/lib/types';
@@ -485,17 +486,19 @@ export default function SendsPage(props: SendsPageProps) {
                   <div className="password-wrap">
                     <input className="input" type="password" value="••••••••" disabled />
                     {!isCreating && (
-                      <button type="button" className="password-toggle text-red-600 hover:text-red-700" onClick={() => setDraft({ ...draft, hasPassword: false, password: '' })} title={t('txt_remove')}>
-                        <Trash2 size={16} />
+                      <button type="button" className="password-toggle text-red-600 hover:text-red-700" onClick={() => setDraft({ ...draft, hasPassword: false, password: '' })} title={t('txt_remove_password')} aria-label={t('txt_remove_password')}>
+                        <Trash2 size={16} aria-hidden="true" />
                       </button>
                     )}
                   </div>
                 ) : (
                   <div className="password-wrap">
                     <input className="input" type={showPassword ? 'text' : 'password'} value={draft.password} onInput={(e) => setDraft({ ...draft, password: (e.currentTarget as HTMLInputElement).value })} />
-                    <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)}>
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
+                    <PasswordVisibilityToggle
+                      visible={showPassword}
+                      onToggle={() => setShowPassword((v) => !v)}
+                      className="password-toggle"
+                    />
                   </div>
                 )}
               </label>

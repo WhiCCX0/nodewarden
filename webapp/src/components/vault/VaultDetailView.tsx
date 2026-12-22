@@ -2,6 +2,7 @@ import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AlertTriangle, Archive, Clipboard, Download, Eye, EyeOff, ExternalLink, Folder, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Trash2, X } from 'lucide-preact';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import TotpTimerRing from '@/components/TotpTimerRing';
 import { looksLikeCipherString } from '@/lib/app-support';
 import type { TotpCodeResult } from '@/lib/crypto';
 import { checkPasswordLeaked, type PasswordBreachResult } from '@/lib/password-security';
@@ -9,7 +10,6 @@ import type { Cipher } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import {
   CardBrandIcon,
-  TOTP_RING_CIRCUMFERENCE,
   VaultListIcon,
   copyToClipboard,
   displayCardBrand,
@@ -46,11 +46,6 @@ interface VaultDetailViewProps {
   onRestore: (cipher: Cipher) => void | Promise<void>;
   onArchive: (cipher: Cipher) => void | Promise<void>;
   onUnarchive: (cipher: Cipher) => void | Promise<void>;
-}
-
-function totpProgress(live: TotpCodeResult | null): number {
-  const period = Math.max(1, live?.period || 30);
-  return live ? Math.max(0, Math.min(period, live.remain)) / period : 0;
 }
 
 function PasswordHistoryDialog(props: {
@@ -229,29 +224,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                   <div className="kv-main">
                     <div className="totp-inline">
                       <strong>{props.totpLive ? formatTotp(props.totpLive.code) : t('txt_text_3')}</strong>
-                      <div
-                        className="totp-timer"
-                        title={t('txt_refresh_in_seconds_s', { seconds: props.totpLive ? props.totpLive.remain : 0 })}
-                        aria-label={t('txt_refresh_in_seconds_s', { seconds: props.totpLive ? props.totpLive.remain : 0 })}
-                      >
-                        <svg viewBox="0 0 36 36" className="totp-ring" role="presentation" aria-hidden="true">
-                          <circle className="totp-ring-track" cx="18" cy="18" r="15.9155" />
-                          <circle
-                            className="totp-ring-progress"
-                            cx="18"
-                            cy="18"
-                            r="15.9155"
-                            style={{
-                              strokeDasharray: `${TOTP_RING_CIRCUMFERENCE} ${TOTP_RING_CIRCUMFERENCE}`,
-                              strokeDashoffset: String(
-                                TOTP_RING_CIRCUMFERENCE -
-                                  TOTP_RING_CIRCUMFERENCE * totpProgress(props.totpLive)
-                              ),
-                            }}
-                          />
-                        </svg>
-                        <span className="totp-timer-value">{props.totpLive ? props.totpLive.remain : 0}</span>
-                      </div>
+                      <TotpTimerRing live={props.totpLive} />
                     </div>
                   </div>
                   <div className="kv-actions">

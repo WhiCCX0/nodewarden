@@ -300,7 +300,7 @@ export function BackupDestinationDetail(props: BackupDestinationDetailProps) {
                   />
                   <span className="backup-inline-suffix">{t('txt_backup_interval_hours_suffix')}</span>
                 </div>
-                <div className="backup-interval-presets" aria-label={t('txt_backup_interval_hours_presets')}>
+                <div className="backup-interval-presets" role="group" aria-label={t('txt_backup_interval_hours_presets')}>
                   {INTERVAL_HOUR_PRESETS.map((preset) => {
                     const active = preset === selectedIntervalHours;
                     return (
