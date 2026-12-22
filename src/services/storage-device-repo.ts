@@ -1,8 +1,25 @@
+import { LIMITS } from '../config/limits';
 import type { Device, TrustedDeviceTokenSummary, User } from '../types';
 import { generateUUID } from '../utils/uuid';
 
 type GetUserByEmail = (email: string) => Promise<User | null>;
 type TrustedTokenKeyFn = (token: string) => Promise<string>;
+type SqlChunkSize = (fixedBindCount: number, bindCountPerItem?: number) => number;
+
+export interface DeviceKeysUpdate {
+  deviceIdentifier: string;
+  keys: {
+    encryptedUserKey?: string | null;
+    encryptedPublicKey?: string | null;
+    encryptedPrivateKey?: string | null;
+  };
+}
+
+function sanitizeDeviceIdentifiers(deviceIdentifiers: string[]): string[] {
+  return Array.from(
+    new Set(deviceIdentifiers.map((id) => String(id || '').trim()).filter(Boolean))
+  );
+}
 
 function mapDeviceRow(row: any): Device {
   return {
@@ -141,29 +158,74 @@ export async function updateDeviceKeys(
   return Number(result.meta.changes ?? 0) > 0;
 }
 
+export async function updateDeviceKeysBatch(
+  db: D1Database,
+  userId: string,
+  updates: DeviceKeysUpdate[]
+): Promise<number> {
+  if (!updates.length) return 0;
+
+  const now = new Date().toISOString();
+  const statements = updates.map((update) =>
+    db
+      .prepare(
+        'UPDATE devices SET encrypted_user_key = ?, encrypted_public_key = ?, encrypted_private_key = ?, updated_at = ? ' +
+          'WHERE user_id = ? AND device_identifier = ?'
+      )
+      .bind(
+        update.keys.encryptedUserKey ?? null,
+        update.keys.encryptedPublicKey ?? null,
+        update.keys.encryptedPrivateKey ?? null,
+        now,
+        userId,
+        update.deviceIdentifier
+      )
+  );
+
+  const chunkSize = LIMITS.performance.bulkMoveChunkSize;
+  let updated = 0;
+  for (let i = 0; i < statements.length; i += chunkSize) {
+    const chunk = statements.slice(i, i + chunkSize);
+    const results = await db.batch(chunk);
+    for (const result of results) {
+      if (Number(result.meta?.changes ?? 0) > 0) {
+        updated++;
+      }
+    }
+  }
+  return updated;
+}
+
 export async function clearDeviceKeys(
   db: D1Database,
+  sqlChunkSize: SqlChunkSize,
   userId: string,
   deviceIdentifiers: string[]
 ): Promise<number> {
-  const uniqueIds = Array.from(
-    new Set(deviceIdentifiers.map((id) => String(id || '').trim()).filter(Boolean))
-  );
+  const uniqueIds = sanitizeDeviceIdentifiers(deviceIdentifiers);
   if (!uniqueIds.length) return 0;
 
-  const placeholders = uniqueIds.map(() => '?').join(',');
-  const result = await db
-    .prepare(
-      `UPDATE devices
-       SET encrypted_user_key = NULL,
-           encrypted_public_key = NULL,
-           encrypted_private_key = NULL,
-           updated_at = ?
-       WHERE user_id = ? AND device_identifier IN (${placeholders})`
-    )
-    .bind(new Date().toISOString(), userId, ...uniqueIds)
-    .run();
-  return Number(result.meta.changes ?? 0);
+  const now = new Date().toISOString();
+  const chunkSize = sqlChunkSize(2);
+  let totalChanges = 0;
+
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => '?').join(',');
+    const result = await db
+      .prepare(
+        `UPDATE devices
+         SET encrypted_user_key = NULL,
+             encrypted_public_key = NULL,
+             encrypted_private_key = NULL,
+             updated_at = ?
+         WHERE user_id = ? AND device_identifier IN (${placeholders})`
+      )
+      .bind(now, userId, ...chunk)
+      .run();
+    totalChanges += Number(result.meta?.changes ?? 0);
+  }
+  return totalChanges;
 }
 
 export async function isKnownDevice(db: D1Database, userId: string, deviceIdentifier: string): Promise<boolean> {
@@ -205,6 +267,35 @@ export async function getDevice(db: D1Database, userId: string, deviceIdentifier
     .bind(userId, deviceIdentifier)
     .first<any>();
   return row ? mapDeviceRow(row) : null;
+}
+
+export async function getDevicesByIdentifiers(
+  db: D1Database,
+  sqlChunkSize: SqlChunkSize,
+  userId: string,
+  deviceIdentifiers: string[]
+): Promise<Map<string, Device>> {
+  const uniqueIds = sanitizeDeviceIdentifiers(deviceIdentifiers);
+  const devices = new Map<string, Device>();
+  if (!uniqueIds.length) return devices;
+
+  const chunkSize = sqlChunkSize(1);
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => '?').join(',');
+    const res = await db
+      .prepare(
+        'SELECT user_id, device_identifier, name, type, session_stamp, encrypted_user_key, encrypted_public_key, encrypted_private_key, push_uuid, push_token, banned, banned_at, device_note, last_seen_at, created_at, updated_at ' +
+          `FROM devices WHERE user_id = ? AND device_identifier IN (${placeholders})`
+      )
+      .bind(userId, ...chunk)
+      .all<any>();
+    for (const row of res.results || []) {
+      const device = mapDeviceRow(row);
+      devices.set(device.deviceIdentifier, device);
+    }
+  }
+  return devices;
 }
 
 export async function updateDevicePushToken(
@@ -302,6 +393,29 @@ export async function deleteTrustedTwoFactorTokensByDevice(db: D1Database, userI
     .bind(userId, deviceIdentifier)
     .run();
   return Number(result.meta.changes ?? 0);
+}
+
+export async function deleteTrustedTwoFactorTokensByDevices(
+  db: D1Database,
+  sqlChunkSize: SqlChunkSize,
+  userId: string,
+  deviceIdentifiers: string[]
+): Promise<number> {
+  const uniqueIds = sanitizeDeviceIdentifiers(deviceIdentifiers);
+  if (!uniqueIds.length) return 0;
+
+  const chunkSize = sqlChunkSize(1);
+  let totalChanges = 0;
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => '?').join(',');
+    const result = await db
+      .prepare(`DELETE FROM trusted_two_factor_device_tokens WHERE user_id = ? AND device_identifier IN (${placeholders})`)
+      .bind(userId, ...chunk)
+      .run();
+    totalChanges += Number(result.meta?.changes ?? 0);
+  }
+  return totalChanges;
 }
 
 export async function deleteTrustedTwoFactorTokensByUserId(db: D1Database, userId: string): Promise<number> {
