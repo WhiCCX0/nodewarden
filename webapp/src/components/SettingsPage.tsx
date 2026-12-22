@@ -557,6 +557,7 @@ export default function SettingsPage(props: SettingsPageProps) {
           {activeSection === 'appearance' && (
             <div className="settings-section-stack">
               <section className="settings-submodule">
+                <h2 className="settings-submodule-heading">{t('txt_settings_appearance')}</h2>
                 <label className="field">
                   <span>{t('txt_theme')}</span>
                   <select
@@ -595,6 +596,7 @@ export default function SettingsPage(props: SettingsPageProps) {
           {activeSection === 'session' && (
             <div className="settings-section-stack">
               <section className="settings-submodule">
+                <h2 className="settings-submodule-heading">{t('txt_session_timeout')}</h2>
                 <div className="session-timeout-fields">
                   <label className="field">
                     <span>{t('txt_timeout_time')}</span>
@@ -629,7 +631,7 @@ export default function SettingsPage(props: SettingsPageProps) {
           {activeSection === 'masterPassword' && (
             <div className="settings-section-stack">
               <section className="settings-submodule">
-                <h3>{t('txt_change_master_password')}</h3>
+                <h2 className="settings-submodule-heading">{t('txt_change_master_password')}</h2>
                 <label className="field">
                   <span>{t('txt_current_password')}</span>
                   <input
@@ -682,7 +684,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
               <section className="settings-submodule account-passkeys-module">
                 <div className="settings-module-head">
-                  <h3>{t('txt_account_passkeys')}</h3>
+                  <h2 className="settings-submodule-heading">{t('txt_account_passkeys')}</h2>
                   <button
                     type="button"
                     className="btn btn-secondary small"
@@ -773,7 +775,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
               <section className="settings-submodule two-step-providers-module">
                 <div className="settings-module-head">
-                  <h3>{t('txt_providers')}</h3>
+                  <h2 className="settings-submodule-heading">{t('txt_providers')}</h2>
                   <button
                     type="button"
                     className="btn btn-secondary small"
@@ -839,7 +841,7 @@ export default function SettingsPage(props: SettingsPageProps) {
             <div className="settings-section-stack">
               <section className="settings-submodule sensitive-action">
                 <div>
-                  <h3>{t('txt_api_key')}</h3>
+                  <h2 className="settings-submodule-heading">{t('txt_api_key')}</h2>
                   <p className="muted-inline settings-field-note">{t('txt_api_key_dialog_intro')}</p>
                 </div>
                 <div className="actions">
@@ -991,7 +993,7 @@ export default function SettingsPage(props: SettingsPageProps) {
         <div className="yubikey-manage-dialog-body">
           {!yubiKeyYubicoConfigured && (
             <section className="settings-submodule yubikey-config-panel">
-              <h3>{t('txt_yubikey_config_required')}</h3>
+              <h3 className="settings-submodule-heading">{t('txt_yubikey_config_required')}</h3>
               <p className="muted-inline settings-field-note">{t('txt_yubikey_config_required_help')}</p>
               <label className="field">
                 <span>{t('txt_otp_from_yubikey')}</span>
@@ -1016,7 +1018,7 @@ export default function SettingsPage(props: SettingsPageProps) {
           {yubiKeyYubicoConfigured && yubiKeyYubicoCanManage && (
               <section className="settings-submodule yubikey-config-panel">
                 <div className="settings-module-head">
-                  <h3>{t('txt_yubikey_validation_credentials')}</h3>
+                  <h3 className="settings-submodule-heading">{t('txt_yubikey_validation_credentials')}</h3>
                   <button type="button" className="btn btn-secondary small" onClick={() => setYubiKeyConfigOpen((open) => !open)}>
                     {yubiKeyConfigOpen ? t('txt_hide') : t('txt_view')}
                   </button>

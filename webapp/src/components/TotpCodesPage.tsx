@@ -194,7 +194,7 @@ export default function TotpCodesPage(props: TotpCodesPageProps) {
     <div className="totp-codes-page">
       <div className="card">
         <div className="section-head">
-          <h3 className="detail-title">{t('txt_verification_code')}</h3>
+          <h2 className="detail-title">{t('txt_verification_code')}</h2>
         </div>
         <div
           ref={listRef}

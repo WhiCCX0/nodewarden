@@ -360,7 +360,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
       <div className="settings-modules-grid domain-rules-grid">
         <section className="card settings-module domain-rules-custom">
           <div className="section-heading-row">
-            <h3>{t('txt_custom_equivalent_domains')}</h3>
+            <h2 className="settings-module-heading">{t('txt_custom_equivalent_domains')}</h2>
             <button type="button" className="btn btn-secondary small" onClick={() => {
               setEditingRuleId(null);
               setEditingInvalidIndexes(new Set());
@@ -494,7 +494,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
 
         <section className="card settings-module domain-rules-global">
           <div className="section-heading-row">
-            <h3>{t('txt_global_equivalent_domains')}</h3>
+            <h2 className="settings-module-heading">{t('txt_global_equivalent_domains')}</h2>
             <div className="domain-rules-heading-actions">
               <input
                 className="input domain-rules-filter"

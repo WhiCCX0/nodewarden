@@ -1465,6 +1465,7 @@ const zhCN: Record<string, string> = {
 Object.assign(zhCN, {
   "nav_password_security": "安全检测",
   "txt_password_security": "安全检测",
+  "txt_password_security_overview": "安全检测概览",
   "txt_password_security_privacy": "密码仅在本地前端检查；只有匿名哈希前缀会发送到泄露密码库。",
   "txt_check_password_security": "开始检查",
   "txt_checking_password_security": "检查中",

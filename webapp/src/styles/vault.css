@@ -830,7 +830,7 @@ select.input.duplicate-mode-toolbar-select {
   animation: surface-enter 280ms var(--ease-out-soft) both;
 }
 
-.card h4 {
+.card-heading {
   @apply mb-3 mt-0;
 }
 
@@ -1169,7 +1169,7 @@ select.input.duplicate-mode-toolbar-select {
   @apply mb-2;
 }
 
-.attachment-head h4 {
+.attachment-head .card-heading {
   @apply mb-0;
 }
 

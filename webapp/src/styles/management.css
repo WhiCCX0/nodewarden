@@ -502,8 +502,10 @@
   color: #64748b;
 }
 
-.import-export-panel h3 {
+.import-export-heading {
   @apply m-0 mb-1.5;
+  font-size: var(--font-xl);
+  color: var(--text);
 }
 
 .field-grid {
@@ -660,7 +662,7 @@
   padding-bottom: 0;
 }
 
-.settings-submodule h3 {
+.settings-submodule-heading {
   @apply mb-4 mt-0 text-base font-extrabold;
   color: var(--text);
 }
@@ -891,7 +893,7 @@
   display: none;
 }
 
-.log-detail-head h3 {
+.log-detail-heading {
   @apply m-0 text-base font-extrabold;
   color: #0f172a;
 }
@@ -945,7 +947,7 @@
   @apply mb-0;
 }
 
-.log-settings-popover-head h3 {
+.log-popover-heading {
   @apply m-0 text-base font-extrabold;
   color: #0f172a;
 }
@@ -1193,7 +1195,7 @@
   @apply mt-3 grid gap-2;
 }
 
-.log-detail-json h4 {
+.log-detail-subheading {
   @apply m-0 text-sm font-extrabold;
   color: #0f172a;
 }
@@ -1413,7 +1415,7 @@
   box-shadow: none;
 }
 
-.settings-module h3 {
+.settings-module-heading {
   @apply mb-4 mt-0 text-base font-extrabold;
   color: var(--text);
 }
@@ -1422,7 +1424,8 @@
   @apply mb-[10px] flex items-center justify-between gap-3;
 }
 
-.settings-module-head h3 {
+.settings-module-head .settings-module-heading,
+.settings-module-head .settings-submodule-heading {
   @apply m-0;
 }
 
@@ -1577,7 +1580,7 @@
   border-top: 0;
 }
 
-.sensitive-action h4 {
+.sensitive-action .card-heading {
   @apply mb-1 mt-0 text-base font-extrabold;
   color: var(--text);
 }
@@ -2000,7 +2003,8 @@
   @apply mb-3.5 flex items-center justify-between gap-3;
 }
 
-.section-heading-row h3 {
+.section-heading-row .settings-module-heading,
+.section-heading-row .section-heading {
   @apply mb-0;
 }
 

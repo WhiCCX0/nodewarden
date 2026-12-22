@@ -344,7 +344,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
         {props.profile ? (
           <section className="card mobile-settings-card settings-home-card">
             <div className="settings-home-section">
-              <h3>{t('nav_group_tools')}</h3>
+              <h2 className="settings-home-heading">{t('nav_group_tools')}</h2>
               <div className="mobile-settings-links">
                 <Link href="/security/password-health" className="mobile-settings-link">
                   <ShieldCheck size={18} />
@@ -357,7 +357,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
               </div>
             </div>
             <div className="settings-home-section">
-              <h3>{t('txt_settings')}</h3>
+              <h2 className="settings-home-heading">{t('txt_settings')}</h2>
               <div className="mobile-settings-links">
                 <Link href={props.settingsAccountRoute} className="mobile-settings-link">
                   <SettingsIcon size={18} />
@@ -375,7 +375,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             </div>
             {isAdmin && (
               <div className="settings-home-section">
-                <h3>{t('nav_group_system_management')}</h3>
+                <h2 className="settings-home-heading">{t('nav_group_system_management')}</h2>
                 <div className="mobile-settings-links">
                   <Link href="/backup" className="mobile-settings-link">
                     <Cloud size={18} />

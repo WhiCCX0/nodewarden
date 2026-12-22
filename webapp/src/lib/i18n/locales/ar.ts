@@ -1512,6 +1512,7 @@ const ar: Record<string, string> = {
   "txt_nested_folder_help": "استخدم / لإنشاء مجلدات متداخلة، مثل: Work/Email. أنشئ المجلد الأصل أولًا. إعادة تسمية مجلد لا تعيد تسمية مجلداته الفرعية.",
   "nav_password_security": "أمان كلمات المرور",
   "txt_password_security": "فحص أمان كلمات المرور",
+  "txt_password_security_overview": "نظرة عامة على فحص الأمان",
   "txt_password_security_privacy": "يتم فحص كلمات المرور محليًا في متصفحك. يتم إرسال بادئة تجزئة مجهولة فقط إلى قاعدة بيانات الاختراق.",
   "txt_check_password_security": "بدء الفحص",
   "txt_checking_password_security": "جارٍ الفحص",

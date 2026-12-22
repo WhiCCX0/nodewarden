@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { Link } from 'wouter';
 import AppMainRoutes from '@/components/AppMainRoutes';
 import NetworkStatusBadge from '@/components/NetworkStatusBadge';
+import PageHeader from '@/components/PageHeader';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import type { AppMainRoutesProps } from '@/components/AppMainRoutes';
 import { t } from '@/lib/i18n';
@@ -174,7 +175,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
           <div className="brand">
             <img src="/nodewarden-logo.svg" alt="NodeWarden logo" className="brand-logo" />
             <span className="brand-wordmark" role="img" aria-label="NodeWarden" />
-            <span className="mobile-page-title">{props.currentPageTitle}</span>
+            <span className="mobile-page-title" aria-hidden="true">{props.currentPageTitle}</span>
           </div>
           <div className="topbar-actions">
             <NetworkStatusBadge />
@@ -216,6 +217,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
             </div>
           </aside>
           <main className="content">
+            <PageHeader title={props.currentPageTitle} />
             <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''}`}>
               <AppMainRoutes {...props.mainRoutesProps} />
             </div>

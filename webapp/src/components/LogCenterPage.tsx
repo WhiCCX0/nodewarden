@@ -409,7 +409,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
         {settingsOpen && (
           <div className="log-settings-popover">
             <div className="section-head log-settings-popover-head">
-              <h3>{t('txt_log_retention_settings')}</h3>
+              <h2 className="log-popover-heading">{t('txt_log_retention_settings')}</h2>
             </div>
             <div className="log-settings-mode" role="group" aria-label={t('txt_log_retention_mode')}>
               <button
@@ -502,7 +502,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
       <div className="log-center-grid">
         <section className="card log-list-panel">
           <div className="section-head">
-            <h3>{t('txt_audit_events')}</h3>
+            <h2 className="section-heading">{t('txt_audit_events')}</h2>
             <span className="muted-inline">{page} / {totalPages}</span>
           </div>
           <div className="log-list">
@@ -550,7 +550,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
             <>
               <div className="section-head log-detail-head">
                 <div>
-                  <h3>{formatAction(selectedLog.action)}</h3>
+                  <h2 className="log-detail-heading">{formatAction(selectedLog.action)}</h2>
                   <p className="muted-inline">{selectedLog.action}</p>
                 </div>
                 <span className={`log-level-pill log-level-${selectedLevel}`}>{t(`txt_log_level_${selectedLevel}`)}</span>
@@ -562,7 +562,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
                 <div><span>{t('txt_target')}</span><strong>{formatLogTarget(selectedLog, selectedMetadata)}</strong></div>
               </div>
               <div className="log-detail-json">
-                <h4>{t('txt_metadata')}</h4>
+                <h3 className="log-detail-subheading">{t('txt_metadata')}</h3>
                 {visibleMetaEntries.length ? (
                   <dl>
                     {visibleMetaEntries.map(([key, value]) => (

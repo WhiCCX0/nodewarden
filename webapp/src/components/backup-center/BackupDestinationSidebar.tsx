@@ -17,7 +17,7 @@ export function BackupDestinationSidebar(props: BackupDestinationSidebarProps) {
   return (
     <aside className="backup-destination-sidebar">
       <div className="section-head">
-        <h3>{t('txt_backup_destinations_title')}</h3>
+        <h2 className="section-heading">{t('txt_backup_destinations_title')}</h2>
       </div>
 
       <div className="backup-destination-list">

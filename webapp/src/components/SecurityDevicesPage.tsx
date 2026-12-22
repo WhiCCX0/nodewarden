@@ -116,7 +116,7 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
         <section className="card">
           <div className="section-head">
             <div>
-              <h3 className="flush-title">{t('txt_authorized_devices')}</h3>
+              <h2 className="section-heading flush-title">{t('txt_authorized_devices')}</h2>
               <div className="muted-inline section-note">
                 {t('txt_manage_device_sessions_and_30_day_totp_trusted_sessions')}
               </div>

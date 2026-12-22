@@ -34,16 +34,12 @@ body.dialog-open {
 }
 
 h1, h2, h3, h4, h5, h6 {
+  font-size: inherit;
   font-weight: 700;
   letter-spacing: 0;
   line-height: var(--leading-tight);
   margin: 0;
 }
-
-h1 { font-size: var(--font-4xl); }
-h2 { font-size: var(--font-3xl); }
-h3 { font-size: var(--font-xl); }
-h4 { font-size: var(--font-lg); }
 
 p {
   margin: 0;

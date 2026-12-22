@@ -11,6 +11,7 @@
 :root[data-theme='dark'] h3,
 :root[data-theme='dark'] h4,
 :root[data-theme='dark'] .brand,
+:root[data-theme='dark'] .page-header-title,
 :root[data-theme='dark'] .mobile-page-title,
 :root[data-theme='dark'] .detail-title,
 :root[data-theme='dark'] .dialog-title,
@@ -372,11 +373,12 @@
   color: var(--primary-strong);
 }
 
-:root[data-theme='dark'] .log-detail-head h3,
+:root[data-theme='dark'] .log-detail-heading,
+:root[data-theme='dark'] .log-popover-heading,
 :root[data-theme='dark'] .log-row-main strong,
 :root[data-theme='dark'] .log-detail-meta strong,
 :root[data-theme='dark'] .log-detail-json dd,
-:root[data-theme='dark'] .log-detail-json h4,
+:root[data-theme='dark'] .log-detail-subheading,
 :root[data-theme='dark'] .log-pagination-count {
   color: var(--text);
 }
