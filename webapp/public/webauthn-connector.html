@@ -65,10 +65,29 @@
         color: #667085;
         cursor: not-allowed;
       }
+
+      main {
+        width: 100%;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
     </style>
   </head>
   <body>
-    <button id="webauthn-button" type="button" aria-live="polite">Read security key</button>
+    <main>
+      <h1 class="sr-only">NodeWarden WebAuthn Connector</h1>
+      <button id="webauthn-button" type="button" aria-live="polite">Read security key</button>
+    </main>
     <script type="module" src="/webauthn-connector.js"></script>
   </body>
 </html>

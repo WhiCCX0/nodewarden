@@ -1541,7 +1541,11 @@ const ar: Record<string, string> = {
   "txt_open_vault": "فتح الخزنة",
   "txt_check_password_breach": "فحص الاختراق",
   "txt_password_not_found_in_breaches": "غير موجود في قاعدة بيانات الاختراق",
-  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق."
+  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق.",
+  "txt_skip_to_main_content": "الانتقال إلى المحتوى الرئيسي",
+  "txt_primary_navigation": "التنقل الرئيسي",
+  "txt_vault_filters": "عوامل تصفية الخزنة",
+  "txt_send_filters": "عوامل تصفية Send"
 };
 
 export default ar;

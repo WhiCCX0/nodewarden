@@ -1542,6 +1542,10 @@ const zhTW: Record<string, string> = {
   "txt_password_security_check_failed": "無法完成外洩檢查。",
   "txt_create_subfolder": "建立子資料夾",
   "txt_nested_folder_help": "使用 / 建立多層目錄，例如 工作/郵件。請先建立父資料夾。重新命名資料夾不會同時重新命名其子資料夾。",
+  "txt_skip_to_main_content": "跳至主要內容",
+  "txt_primary_navigation": "主導覽",
+  "txt_vault_filters": "密碼庫篩選",
+  "txt_send_filters": "Send 篩選"
 };
 
 export default zhTW;

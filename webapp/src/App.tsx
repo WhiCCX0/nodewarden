@@ -1981,6 +1981,25 @@ export default function App() {
     if (location === SETTINGS_HOME_ROUTE) return t('txt_settings');
     return t('nav_my_vault');
   })();
+  const documentPageTitle = (() => {
+    if (jwtWarning) {
+      return jwtWarning.reason === 'missing'
+        ? t('txt_jwt_title_missing')
+        : t('txt_jwt_title_too_short');
+    }
+    if (publicSendMatch) return t('txt_nodewarden_send');
+    if (isUnknownRoute) return t('txt_page_not_found');
+    if (isRecoverTwoFactorRoute && phase !== 'app') return t('txt_recover_two_step_login');
+    if (phase === 'register') return t('txt_create_account');
+    if (phase === 'login') return t('txt_log_in');
+    if (phase === 'locked') return t('txt_unlock_vault');
+    return currentPageTitle;
+  })();
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = documentPageTitle ? `${documentPageTitle} - NodeWarden` : 'NodeWarden';
+  }, [documentPageTitle]);
 
   useEffect(() => {
     if (phase !== 'app') return;

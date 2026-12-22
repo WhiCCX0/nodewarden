@@ -258,7 +258,10 @@ export default function SendsPage(props: SendsPageProps) {
           }}
         />
       )}
-      <aside className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}>
+      <aside
+        className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}
+        aria-label={t('txt_send_filters')}
+      >
         {isMobileLayout && (
           <div className="mobile-sidebar-head">
             <div className="mobile-sidebar-title">{t('txt_all_sends')}</div>
