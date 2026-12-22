@@ -106,16 +106,18 @@ async function evaluatePreparedBatchTick(
 }
 
 test('prepared-key evaluation matches calcTotpNow across standard, custom period, hash, steam, and invalid inputs', async () => {
+  const shortKey = makeDeterministicSecret(0).slice(0, 16);
+  const longKey = makeDeterministicSecret(1);
   const cases = [
-    'otpauth://totp/Example:alice@example.test?secret=JBSWY3DPEHPK3PXP&issuer=Example',
-    'otpauth://totp/EightDigit:bob@example.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8&period=30',
-    'JBSWY3DPEHPK3PXP',
-    'otpauth://totp/Fast:user?secret=JBSWY3DPEHPK3PXP&period=15',
-    'otpauth://totp/Standard:user?secret=JBSWY3DPEHPK3PXP&period=30',
-    'otpauth://totp/Slow:user?secret=JBSWY3DPEHPK3PXP&period=60',
-    'otpauth://totp/Sha256:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA256&digits=8&period=30',
-    'otpauth://totp/Sha512:user?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA512&digits=6&period=60',
-    'steam://JBSWY3DPEHPK3PXP',
+    `otpauth://totp/Example:alice@example.test?secret=${shortKey}&issuer=Example`,
+    `otpauth://totp/EightDigit:bob@example.test?secret=${longKey}&digits=8&period=30`,
+    shortKey,
+    `otpauth://totp/Fast:user?secret=${shortKey}&period=15`,
+    `otpauth://totp/Standard:user?secret=${shortKey}&period=30`,
+    `otpauth://totp/Slow:user?secret=${shortKey}&period=60`,
+    `otpauth://totp/Sha256:user?secret=${longKey}&algorithm=SHA256&digits=8&period=30`,
+    `otpauth://totp/Sha512:user?secret=${longKey}&algorithm=SHA512&digits=6&period=60`,
+    `steam://${shortKey}`,
   ];
 
   const timestamps = [
