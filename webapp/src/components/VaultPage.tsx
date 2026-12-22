@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
@@ -31,7 +31,14 @@ import {
   type SidebarFilter,
   type VaultSortMode,
 } from '@/components/vault/vault-page-helpers';
-import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
+import {
+  calcPreparedTotp,
+  getTotpWindow,
+  prepareTotp,
+  type CachedTotpCode,
+  type PreparedTotp,
+  type TotpCodeResult,
+} from '@/lib/crypto';
 import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh';
 import { ChevronLeft } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
@@ -604,18 +611,62 @@ export default function VaultPage(props: VaultPageProps) {
     }
     let stopped = false;
     let timer = 0;
-    const tick = async () => {
-      try {
-        const now = await calcTotpNow(raw);
-        if (!stopped) setTotpLive(now);
-      } catch {
-        if (!stopped) setTotpLive(null);
+    let activeRun = 0;
+    let prepared: PreparedTotp | null = null;
+    let preparedReady = false;
+    let cached: CachedTotpCode | null = null;
+
+    const tick = () => {
+      const nowMs = Date.now();
+      if (preparedReady) {
+        if (!prepared) {
+          setTotpLive(null);
+          return;
+        }
+        const { counter, remain, period } = getTotpWindow(prepared.period, nowMs);
+        if (cached && cached.counter === counter && cached.period === period) {
+          const code = cached.code;
+          setTotpLive((prev) =>
+            prev && prev.code === code && prev.remain === remain && prev.period === period
+              ? prev
+              : { code, remain, period }
+          );
+          return;
+        }
       }
+
+      const runId = ++activeRun;
+      void (async () => {
+        try {
+          if (!preparedReady) {
+            prepared = await prepareTotp(raw);
+            preparedReady = true;
+          }
+          if (stopped || runId !== activeRun) return;
+          if (!prepared) {
+            cached = null;
+            setTotpLive(null);
+            return;
+          }
+          const next = await calcPreparedTotp(prepared, nowMs, cached);
+          if (stopped || runId !== activeRun) return;
+          cached = { counter: next.counter, code: next.code, period: next.period };
+          setTotpLive({ code: next.code, remain: next.remain, period: next.period });
+        } catch {
+          if (!stopped && runId === activeRun) {
+            cached = null;
+            setTotpLive(null);
+          }
+        }
+      })();
     };
-    void tick();
-    timer = window.setInterval(() => void tick(), 1000);
+
+    tick();
+    timer = window.setInterval(tick, 1000);
     return () => {
       stopped = true;
+      prepared = null;
+      cached = null;
       window.clearInterval(timer);
     };
   }, [selectedCipher?.id, selectedCipher?.login?.decTotp]);

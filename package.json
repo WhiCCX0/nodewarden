@@ -23,6 +23,7 @@
     "test:two-factor-recovery": "tsx --import ./scripts/offline-workers-loader.mjs --test scripts/two-factor-recovery.test.ts",
     "test:folder-tree": "tsx --test scripts/folder-tree.test.ts",
     "test:web-crypto": "tsx --test scripts/web-crypto-availability.test.ts",
+    "test:totp-recompute": "tsx --test scripts/totp-recompute.test.ts",
     "test:notifications-security": "tsx --test scripts/notifications-security.test.ts",
     "test:webauthn-mobile": "node --test scripts/webauthn-mobile-connector.test.mjs",
     "test:webauthn-connector": "node --test scripts/webauthn-connector.test.mjs && tsx --test scripts/webauthn-connector-headers.test.ts",
