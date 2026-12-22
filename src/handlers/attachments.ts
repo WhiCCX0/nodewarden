@@ -2,7 +2,12 @@ import { Env, Attachment, Cipher } from '../types';
 import { notifyUserCipherUpdate, notifyUserVaultSync } from '../durable/notifications-hub';
 import { StorageService } from '../services/storage';
 import { jsonResponse, errorResponse } from '../utils/response';
-import { buildDirectUploadUrl, getSafeJwtSecret, parseDirectUploadPayload } from '../utils/direct-upload';
+import {
+  DirectUploadStreamError,
+  buildDirectUploadUrl,
+  getSafeJwtSecret,
+  parseDirectUploadPayload,
+} from '../utils/direct-upload';
 import { generateUUID } from '../utils/uuid';
 import { sanitizeDownloadContentType } from '../utils/content-type';
 import {
@@ -136,7 +141,17 @@ async function processAttachmentUpload(
         attachmentId: attachment.id,
       },
     });
+    const streamError = upload.getStreamError?.();
+    if (streamError) {
+      await deleteBlobObject(env, path).catch(() => {});
+      return errorResponse(streamError.message, streamError.status);
+    }
   } catch (error) {
+    const streamError = upload.getStreamError?.() ?? (error instanceof DirectUploadStreamError ? error : null);
+    if (streamError) {
+      await deleteBlobObject(env, path).catch(() => {});
+      return errorResponse(streamError.message, streamError.status);
+    }
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('KV object too large')) {
       return errorResponse(`File too large. Maximum size is ${Math.floor(maxFileSize / (1024 * 1024))}MB`, 413);
@@ -186,7 +201,26 @@ export async function handleCreateAttachment(
     return errorResponse('fileName and key are required', 400);
   }
 
-  const fileSize = body.fileSize || 0;
+  const rawFileSize: unknown = body.fileSize;
+  let fileSize = 0;
+  if (rawFileSize !== undefined && rawFileSize !== null && rawFileSize !== '') {
+    const parsedFileSize = typeof rawFileSize === 'string' ? Number(rawFileSize) : rawFileSize;
+    if (
+      typeof parsedFileSize !== 'number' ||
+      !Number.isFinite(parsedFileSize) ||
+      !Number.isInteger(parsedFileSize) ||
+      parsedFileSize < 0
+    ) {
+      return errorResponse('Invalid fileSize', 400);
+    }
+    fileSize = parsedFileSize;
+  }
+
+  const maxFileSize = getBlobStorageMaxBytes(env, LIMITS.attachment.maxFileSizeBytes);
+  if (fileSize > maxFileSize) {
+    return errorResponse(`File too large. Maximum size is ${Math.floor(maxFileSize / (1024 * 1024))}MB`, 400);
+  }
+
   const attachmentId = generateUUID();
 
   // Create attachment metadata
