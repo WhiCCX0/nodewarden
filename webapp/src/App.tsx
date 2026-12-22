@@ -444,9 +444,28 @@ export default function App() {
   );
   const importAuthedFetch = useMemo(
     () => async (input: string, init?: RequestInit) => {
-      const headers = new Headers(init?.headers || {});
-      headers.set('X-NodeWarden-Import', '1');
-      return authedFetch(input, { ...init, headers });
+      const maxRateLimitRetries = 3;
+      for (let retry = 0; ; retry += 1) {
+        const resp = await authedFetch(input, init);
+        if (resp.status !== 429 || retry >= maxRateLimitRetries) {
+          return resp;
+        }
+        const retryAfterRaw = String(resp.headers.get('Retry-After') || '').trim();
+        let retryAfterMs = 5000;
+        if (retryAfterRaw) {
+          const seconds = Number(retryAfterRaw);
+          if (Number.isFinite(seconds) && seconds > 0) {
+            retryAfterMs = Math.ceil(seconds * 1000);
+          } else {
+            const retryAt = Date.parse(retryAfterRaw);
+            if (Number.isFinite(retryAt)) {
+              retryAfterMs = Math.max(1000, retryAt - Date.now());
+            }
+          }
+        }
+        const delayMs = Math.min(65_000, Math.max(1000, retryAfterMs)) + Math.floor(Math.random() * 500);
+        await new Promise((resolve) => window.setTimeout(resolve, delayMs));
+      }
     },
     [authedFetch]
   );
