@@ -105,7 +105,12 @@ test('dist/sw.js precaches only core shell assets and excludes locale and lazy r
   assert.deepEqual(precachedI18n, [], `PRECACHE_URLS must not include locale chunks: ${precachedI18n.join(', ')}`);
 
   const precachedLazyRoutes = precacheUrls.filter((url) =>
-    LAZY_ROUTE_CHUNKS.some((routeName) => new RegExp(`^/assets/${routeName}-[^/]+\\.js$`).test(url)),
+    LAZY_ROUTE_CHUNKS.some(
+      (routeName) =>
+        url.startsWith(`/assets/${routeName}-`) &&
+        url.endsWith('.js') &&
+        !url.slice('/assets/'.length).includes('/'),
+    ),
   );
   assert.deepEqual(
     precachedLazyRoutes,
