@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
@@ -1202,20 +1202,10 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setFolderSortMode(value);
     setFolderSortMenuOpen(false);
   }, []);
-  const handleMobileSidebarMaskClick = useCallback(() => {
-    if (!mobileSidebarOpen) return;
-    setMobileSidebarOpen(false);
-  }, [mobileSidebarOpen]);
 
   return (
     <>
       <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-        {isMobileLayout && (
-          <div
-            className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
-            onClick={handleMobileSidebarMaskClick}
-          />
-        )}
         <VaultSidebar
           folders={props.folders}
           sidebarFilter={sidebarFilter}

@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-preact';
 import { Link } from 'wouter';
+import ModalDrawer from '@/components/ModalDrawer';
 import type { Folder } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { buildFolderTree, flattenFolderTree } from '@/lib/folder-tree';
@@ -124,15 +125,13 @@ export default function VaultSidebar(props: VaultSidebarProps) {
   }
 
   return (
-    <aside className={`sidebar ${props.isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${props.isMobileLayout && props.mobileSidebarOpen ? 'open' : ''}`}>
-      {props.isMobileLayout && (
-        <div className="mobile-sidebar-head">
-          <div className="mobile-sidebar-title">{t('txt_folders')}</div>
-          <button type="button" className="mobile-sidebar-close" onClick={props.onCloseMobileSidebar} aria-label={t('txt_close')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
+    <ModalDrawer
+      open={props.mobileSidebarOpen}
+      isMobileLayout={props.isMobileLayout}
+      title={t('txt_folders')}
+      onClose={props.onCloseMobileSidebar}
+      restoreFocusFallback={() => document.querySelector<HTMLElement>('.mobile-sidebar-toggle')}
+    >
       <div className="sidebar-block">
         <Link href="/security/password-health" className="tree-btn">
           <ShieldCheck size={14} className="tree-icon" /> <span className="tree-label">{t('nav_password_security')}</span>
@@ -303,6 +302,6 @@ export default function VaultSidebar(props: VaultSidebarProps) {
           </div>
         ))}
       </div>
-    </aside>
+    </ModalDrawer>
   );
 }

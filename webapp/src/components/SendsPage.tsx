@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
+import ModalDrawer from '@/components/ModalDrawer';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -249,24 +250,13 @@ export default function SendsPage(props: SendsPageProps) {
 
   return (
     <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-      {isMobileLayout && (
-        <div
-          className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
-          onClick={() => {
-            if (!mobileSidebarOpen) return;
-            setMobileSidebarOpen(false);
-          }}
-        />
-      )}
-      <aside className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}>
-        {isMobileLayout && (
-          <div className="mobile-sidebar-head">
-            <div className="mobile-sidebar-title">{t('txt_all_sends')}</div>
-            <button type="button" className="mobile-sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label={t('txt_close')}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
+      <ModalDrawer
+        open={mobileSidebarOpen}
+        isMobileLayout={isMobileLayout}
+        title={t('txt_all_sends')}
+        onClose={() => setMobileSidebarOpen(false)}
+        restoreFocusFallback={() => document.querySelector<HTMLElement>('.mobile-sidebar-toggle')}
+      >
         <div className="sidebar-block">
           <div className="sidebar-title">{t('txt_all_sends')}</div>
           <button type="button" className={`tree-btn ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>
@@ -285,7 +275,7 @@ export default function SendsPage(props: SendsPageProps) {
             <span className="tree-label">{t('txt_file')}</span>
           </button>
         </div>
-      </aside>
+      </ModalDrawer>
 
       <section className="list-col">
         <div className="list-head">

@@ -1,7 +1,6 @@
-import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AlertTriangle, Archive, Clipboard, Download, Eye, EyeOff, ExternalLink, Folder, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Trash2, X } from 'lucide-preact';
-import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ModalDialog from '@/components/ModalDialog';
 import { looksLikeCipherString } from '@/lib/app-support';
 import type { TotpCodeResult } from '@/lib/crypto';
 import { checkPasswordLeaked, type PasswordBreachResult } from '@/lib/password-security';
@@ -58,37 +57,46 @@ function PasswordHistoryDialog(props: {
   entries: Array<{ password: string; lastUsedDate: string | null }>;
   onClose: () => void;
 }) {
-  useDialogLifecycle(props.open, props.onClose);
-
-  if (!props.open || typeof document === 'undefined') return null;
-  return createPortal(
-    <div className="dialog-mask open" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
-      <section className="dialog-card password-history-dialog open" role="dialog" aria-modal="true" aria-label={t('txt_password_history')}>
-        <div className="password-history-head">
-          <h3 className="dialog-title">{t('txt_password_history')}</h3>
-          <button type="button" className="password-history-close" aria-label={t('txt_close')} onClick={props.onClose}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="password-history-list">
-          {props.entries.map((entry, index) => (
-            <div key={`password-history-${index}-${entry.lastUsedDate || 'none'}`} className="password-history-item">
-              <div className="password-history-copy">
-                <button type="button" className="btn btn-secondary small password-history-copy-btn" onClick={() => copyToClipboard(entry.password)}>
-                  <Clipboard size={16} />
-                </button>
+  return (
+    <ModalDialog
+      open={props.open}
+      onClose={props.onClose}
+      maskClassName="open"
+      cardClassName="password-history-dialog open"
+    >
+      {({ titleId }) => (
+        <>
+          <div className="password-history-head">
+            <h3 id={titleId} className="dialog-title">{t('txt_password_history')}</h3>
+            <button type="button" className="password-history-close" aria-label={t('txt_close')} onClick={props.onClose}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="password-history-list">
+            {props.entries.map((entry, index) => (
+              <div key={`password-history-${index}-${entry.lastUsedDate || 'none'}`} className="password-history-item">
+                <div className="password-history-copy">
+                  <button
+                    type="button"
+                    className="btn btn-secondary small password-history-copy-btn"
+                    aria-label={t('txt_copy')}
+                    title={t('txt_copy')}
+                    onClick={() => copyToClipboard(entry.password)}
+                  >
+                    <Clipboard size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="password-history-value">{entry.password}</div>
+                <div className="password-history-time">{formatHistoryTime(entry.lastUsedDate)}</div>
               </div>
-              <div className="password-history-value">{entry.password}</div>
-              <div className="password-history-time">{formatHistoryTime(entry.lastUsedDate)}</div>
-            </div>
-          ))}
-        </div>
-        <button type="button" className="btn btn-primary dialog-btn" onClick={props.onClose}>
-          {t('txt_close')}
-        </button>
-      </section>
-    </div>,
-    document.body
+            ))}
+          </div>
+          <button type="button" className="btn btn-primary dialog-btn" onClick={props.onClose}>
+            {t('txt_close')}
+          </button>
+        </>
+      )}
+    </ModalDialog>
   );
 }
 

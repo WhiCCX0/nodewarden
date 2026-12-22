@@ -1,6 +1,6 @@
-import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import ModalDialog from '@/components/ModalDialog';
 import {
   type AdminBackupImportResponse,
   type AdminBackupRunResponse,
@@ -1024,49 +1024,56 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
         }}
       />
 
-      {restoreProgress && typeof document !== 'undefined' ? createPortal((
-        <div className="restore-progress-overlay" aria-live="polite">
-          <section className="restore-progress-card restore-progress-modal">
-          <div className="restore-progress-head">
-            <div>
-              <div className="restore-progress-kicker">{t('txt_backup_progress_kicker')}</div>
-              <h3 className="restore-progress-title">
-                {t(getBackupProgressTitleKey(restoreProgress))}
-              </h3>
-              <p className="restore-progress-subtitle">
-                {t('txt_backup_progress_subject', { name: restoreProgress.fileLabel })}
-              </p>
+      <ModalDialog
+        open={!!restoreProgress}
+        role="alertdialog"
+        dismissible={false}
+        maskBaseClassName="restore-progress-overlay"
+        cardBaseClassName="restore-progress-card restore-progress-modal"
+        maskAriaLive="polite"
+      >
+        {({ titleId }) => restoreProgress && (
+          <>
+            <div className="restore-progress-head">
+              <div>
+                <div className="restore-progress-kicker">{t('txt_backup_progress_kicker')}</div>
+                <h3 id={titleId} className="restore-progress-title">
+                  {t(getBackupProgressTitleKey(restoreProgress))}
+                </h3>
+                <p className="restore-progress-subtitle">
+                  {t('txt_backup_progress_subject', { name: restoreProgress.fileLabel })}
+                </p>
+              </div>
+              <div className="restore-progress-elapsed">
+                {t('txt_backup_restore_progress_elapsed', { seconds: String(restoreElapsedSeconds) })}
+              </div>
             </div>
-            <div className="restore-progress-elapsed">
-              {t('txt_backup_restore_progress_elapsed', { seconds: String(restoreElapsedSeconds) })}
+            <div className="restore-progress-meter">
+              <span
+                className="restore-progress-meter-bar"
+                style={{
+                  width: `${((restoreProgress.phaseIndex + 1) / restoreProgress.phases.length) * 100}%`,
+                }}
+              />
             </div>
-          </div>
-          <div className="restore-progress-meter">
-            <span
-              className="restore-progress-meter-bar"
-              style={{
-                width: `${((restoreProgress.phaseIndex + 1) / restoreProgress.phases.length) * 100}%`,
-              }}
-            />
-          </div>
-          <div className="restore-progress-current">
-            <strong>{t(restoreProgress.currentTitleKey)}</strong>
-            <p>{t(restoreProgress.currentDetailKey)}</p>
-          </div>
-          <ol className="restore-progress-list">
-            {restoreProgress.phases.map((phase, index) => {
-              const status = index < restoreProgress.phaseIndex ? 'done' : index === restoreProgress.phaseIndex ? 'active' : 'pending';
-              return (
-                <li key={phase.titleKey} className={`restore-progress-item ${status}`}>
-                  <span className="restore-progress-dot" />
-                  <span className="restore-progress-item-text">{t(phase.titleKey)}</span>
-                </li>
-              );
-            })}
-          </ol>
-          </section>
-        </div>
-      ), document.body) : null}
+            <div className="restore-progress-current">
+              <strong>{t(restoreProgress.currentTitleKey)}</strong>
+              <p>{t(restoreProgress.currentDetailKey)}</p>
+            </div>
+            <ol className="restore-progress-list">
+              {restoreProgress.phases.map((phase, index) => {
+                const status = index < restoreProgress.phaseIndex ? 'done' : index === restoreProgress.phaseIndex ? 'active' : 'pending';
+                return (
+                  <li key={phase.titleKey} className={`restore-progress-item ${status}`}>
+                    <span className="restore-progress-dot" />
+                    <span className="restore-progress-item-text">{t(phase.titleKey)}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </ModalDialog>
 
       <ConfirmDialog
         open={pendingBackupVerification !== null}

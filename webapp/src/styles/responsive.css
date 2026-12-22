@@ -256,7 +256,7 @@
 
   .mobile-sidebar-sheet {
     @apply fixed inset-s-2.5 inset-e-2.5 z-[55] block overflow-auto rounded-[18px] p-3 opacity-0;
-    top: calc(var(--mobile-topbar-height) + 10px);
+    top: calc(var(--mobile-topbar-height, 58px) + 10px);
     bottom: auto;
     max-height: calc(100dvh - 145px);
     border: 1px solid #d8dee8;
