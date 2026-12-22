@@ -48,6 +48,8 @@
 
 .folder-add-btn {
   @apply inline-flex cursor-pointer items-center justify-center border-0 bg-transparent p-0 leading-none text-slate-700;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .folder-add-btn:hover {
@@ -76,7 +78,9 @@
 }
 
 .search-clear-btn {
-  @apply absolute inset-e-[9px] top-1/2 inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full border-0;
+  @apply absolute inset-e-[9px] top-1/2 inline-flex cursor-pointer items-center justify-center rounded-full border-0 p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
   background: rgba(148, 163, 184, 0.18);
   color: var(--muted);
@@ -135,7 +139,9 @@
 
 .folder-toggle-btn,
 .folder-toggle-spacer {
-  @apply inline-flex h-6 w-4 shrink-0 items-center justify-center;
+  @apply inline-flex shrink-0 items-center justify-center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .folder-toggle-btn {
@@ -148,8 +154,11 @@
   color: var(--primary-strong);
 }
 
-.folder-delete-btn {
-  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+.folder-delete-btn,
+.folder-edit-btn {
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
   color: #64748b;
   transition:
@@ -170,7 +179,9 @@
 }
 
 .folder-sort-btn {
-  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
   color: #64748b;
   transition:
@@ -577,7 +588,9 @@ select.input.duplicate-mode-toolbar-select {
 }
 
 .row-check {
-  @apply relative z-[2] h-4 w-4 cursor-pointer;
+  @apply relative z-[2] m-0 cursor-pointer;
+  width: 16px;
+  height: 16px;
 }
 
 .row-main {

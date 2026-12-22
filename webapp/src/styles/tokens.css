@@ -86,6 +86,9 @@
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
+
+  /* Interactive Target Floor (WCAG 2.2 SC 2.5.8) */
+  --target-min: 24px;
 }
 
 :root[data-theme='dark'] {

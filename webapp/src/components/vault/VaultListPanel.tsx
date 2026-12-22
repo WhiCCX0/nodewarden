@@ -124,17 +124,19 @@ const CipherListItem = memo(function CipherListItem(props: CipherListItemProps) 
       style={duplicateGroupHue === null ? undefined : { '--duplicate-group-hue': `${duplicateGroupHue}deg` }}
       onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('.row-check')) return;
+        if (target.closest('.row-check, .checkbox-hit-target')) return;
         props.onSelectCipher(props.cipher.id);
       }}
     >
-      <input
-        type="checkbox"
-        className="row-check"
-        checked={props.checked}
-        onClick={(event) => event.stopPropagation()}
-        onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
-      />
+      <label className="checkbox-hit-target" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          className="row-check"
+          checked={props.checked}
+          onClick={(event) => event.stopPropagation()}
+          onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
+        />
+      </label>
       <button type="button" className="row-main" onClick={() => props.onSelectCipher(props.cipher.id)}>
         <div className={`list-icon-wrap ${Number(props.cipher.type || 1) === 3 ? 'card-list-icon-wrap' : ''}`}>
           <VaultListIcon cipher={props.cipher} />
