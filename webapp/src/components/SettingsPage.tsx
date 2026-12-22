@@ -546,6 +546,7 @@ export default function SettingsPage(props: SettingsPageProps) {
               key={section.id}
               type="button"
               className={`settings-category-tab ${activeSection === section.id ? 'active' : ''}`}
+              aria-current={activeSection === section.id ? 'page' : undefined}
               onClick={() => setActiveSection(section.id)}
             >
               {section.label}

@@ -143,9 +143,9 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
-.backup-help-wrap:hover .backup-help-bubble,
-.backup-help-wrap:focus-within .backup-help-bubble,
-.backup-help-wrap.open .backup-help-bubble {
+.backup-help-wrap:not(.dismissed):hover .backup-help-bubble,
+.backup-help-wrap:not(.dismissed):focus-within .backup-help-bubble,
+.backup-help-wrap.open:not(.dismissed) .backup-help-bubble {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;

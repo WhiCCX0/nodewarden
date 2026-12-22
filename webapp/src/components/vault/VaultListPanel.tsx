@@ -1,7 +1,7 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { memo } from 'preact/compat';
-import { createPortal } from 'preact/compat';
+import { memo, createPortal } from 'preact/compat';
+import { MenuButton } from '@/components/ui/MenuButton';
+import { SelectableListRow } from '@/components/ui/SelectableListRow';
 import {
   Archive,
   ArrowUpDown,
@@ -53,7 +53,6 @@ interface VaultListPanelProps {
   folders: Folder[];
   searchInput: string;
   sortMode: VaultSortMode;
-  sortMenuOpen: boolean;
   duplicateMode: DuplicateDetectionMode;
   selectedCount: number;
   totalCipherCount: number;
@@ -66,15 +65,11 @@ interface VaultListPanelProps {
   sidebarFilter: SidebarFilter;
   isMobileLayout: boolean;
   mobileFabVisible: boolean;
-  createMenuOpen: boolean;
-  createMenuRef: RefObject<HTMLDivElement>;
-  sortMenuRef: RefObject<HTMLDivElement>;
   listPanelRef: RefObject<HTMLDivElement>;
   onSearchInput: (value: string) => void;
   onClearSearch: () => void;
   onSearchCompositionStart: () => void;
   onSearchCompositionEnd: (value: string) => void;
-  onToggleSortMenu: () => void;
   onSelectSortMode: (value: VaultSortMode) => void;
   onDuplicateModeChange: (value: DuplicateDetectionMode) => void;
   onChangeFilter: (filter: SidebarFilter) => void;
@@ -83,7 +78,6 @@ interface VaultListPanelProps {
   onSelectDuplicates: () => void;
   onSelectUniqueFromDuplicates: () => void;
   onSelectAll: () => void;
-  onToggleCreateMenu: () => void;
   onStartCreate: (type: number) => void;
   onBulkRestore: () => void;
   onBulkArchive: () => void;
@@ -118,41 +112,34 @@ interface MobileFilterOption {
 
 const CipherListItem = memo(function CipherListItem(props: CipherListItemProps) {
   const duplicateGroupHue = props.duplicateGroupIndex === null ? null : (props.duplicateGroupIndex * 137.508) % 360;
+  const itemTitle = props.cipher.decName || t('txt_no_name');
+  const checkboxTargetName = props.subtitle && props.subtitle !== itemTitle
+    ? `${itemTitle} (${props.subtitle})`
+    : itemTitle;
   return (
-    <div
-      className={`list-item ${props.selected ? 'active' : ''} ${duplicateGroupHue === null ? '' : 'duplicate-group-item'}`}
+    <SelectableListRow
+      selected={props.selected}
+      checked={props.checked}
+      checkboxLabel={t('txt_select_device_name', { name: checkboxTargetName })}
+      className={duplicateGroupHue === null ? '' : 'duplicate-group-item'}
       style={duplicateGroupHue === null ? undefined : { '--duplicate-group-hue': `${duplicateGroupHue}deg` }}
-      onClick={(event) => {
-        const target = event.target as HTMLElement;
-        if (target.closest('.row-check')) return;
-        props.onSelectCipher(props.cipher.id);
-      }}
+      onToggleChecked={(checked) => props.onToggleSelected(props.cipher.id, checked)}
+      onSelect={() => props.onSelectCipher(props.cipher.id)}
     >
-      <input
-        type="checkbox"
-        className="row-check"
-        checked={props.checked}
-        onClick={(event) => event.stopPropagation()}
-        onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
-      />
-      <button type="button" className="row-main" onClick={() => props.onSelectCipher(props.cipher.id)}>
-        <div className={`list-icon-wrap ${Number(props.cipher.type || 1) === 3 ? 'card-list-icon-wrap' : ''}`}>
-          <VaultListIcon cipher={props.cipher} />
-        </div>
-        <div className="list-text">
-          <span className="list-title" title={props.cipher.decName || t('txt_no_name')}>
-            <span className="list-title-text">{props.cipher.decName || t('txt_no_name')}</span>
-          </span>
-          <span className="list-sub" title={props.subtitle}>{props.subtitle}</span>
-        </div>
-      </button>
-    </div>
+      <div className={`list-icon-wrap ${Number(props.cipher.type || 1) === 3 ? 'card-list-icon-wrap' : ''}`}>
+        <VaultListIcon cipher={props.cipher} />
+      </div>
+      <div className="list-text">
+        <span className="list-title" title={itemTitle}>
+          <span className="list-title-text">{itemTitle}</span>
+        </span>
+        <span className="list-sub" title={props.subtitle}>{props.subtitle}</span>
+      </div>
+    </SelectableListRow>
   );
 });
 
 export default function VaultListPanel(props: VaultListPanelProps) {
-  const [mobileFilterOpen, setMobileFilterOpen] = useState<MobileFilterMenuKey | null>(null);
-  const mobileFilterRef = useRef<HTMLDivElement | null>(null);
   const createTypeOptions = getCreateTypeOptions();
   const duplicateDetectionOptions = getDuplicateDetectionOptions();
   const vaultSortOptions = getVaultSortOptions();
@@ -192,25 +179,6 @@ export default function VaultListPanel(props: VaultListPanelProps) {
   const folderFilterSelected = folderMobileFilterOptions.find((option) => option.active);
   const duplicateModeSelected = duplicateModeOptions.find((option) => option.active);
 
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!mobileFilterOpen) return;
-      const target = event.target as Node | null;
-      if (mobileFilterRef.current && target && !mobileFilterRef.current.contains(target)) {
-        setMobileFilterOpen(null);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileFilterOpen(null);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [mobileFilterOpen]);
-
   const renderMobileFilterMenu = (
     key: MobileFilterMenuKey,
     label: string,
@@ -218,71 +186,65 @@ export default function VaultListPanel(props: VaultListPanelProps) {
     fallbackIcon: ComponentChildren,
     options: MobileFilterOption[]
   ) => (
-    <div className="mobile-vault-filter-control">
-      <button
-        type="button"
-        className={`mobile-vault-filter-trigger ${mobileFilterOpen === key ? 'active' : ''}`}
-        aria-haspopup="menu"
-        aria-expanded={mobileFilterOpen === key}
-        onClick={() => setMobileFilterOpen((open) => open === key ? null : key)}
-      >
-        <span className="mobile-vault-filter-trigger-icon">{selected?.icon || fallbackIcon}</span>
-        <span className="mobile-vault-filter-trigger-label">{selected?.label || label}</span>
-        <ChevronDown size={13} className="mobile-vault-filter-chevron" />
-      </button>
-      {mobileFilterOpen === key && (
-        <div className="sort-menu mobile-vault-filter-menu" role="menu">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`sort-menu-item mobile-vault-filter-item ${option.active ? 'active' : ''}`}
-              onClick={() => {
-                option.onSelect();
-                setMobileFilterOpen(null);
-              }}
-              role="menuitemradio"
-              aria-checked={option.active}
-            >
-              <span className="mobile-vault-filter-item-main">
-                <span className="mobile-vault-filter-item-icon">{option.icon}</span>
-                <span>{option.label}</span>
-              </span>
-              {option.active ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
-            </button>
-          ))}
-        </div>
+    <MenuButton
+      key={key}
+      wrapClassName="mobile-vault-filter-control"
+      triggerClassName={(open) => `mobile-vault-filter-trigger ${open ? 'active' : ''}`}
+      menuClassName="sort-menu mobile-vault-filter-menu"
+      itemRole="menuitemradio"
+      itemClassName={(item) => `sort-menu-item mobile-vault-filter-item ${item.active ? 'active' : ''}`}
+      menuAriaLabel={label}
+      triggerContent={(
+        <>
+          <span className="mobile-vault-filter-trigger-icon">{selected?.icon || fallbackIcon}</span>
+          <span className="mobile-vault-filter-trigger-label">{selected?.label || label}</span>
+          <ChevronDown size={13} className="mobile-vault-filter-chevron" />
+        </>
       )}
-    </div>
+      items={options.map((option) => ({
+        key: option.value,
+        active: option.active,
+        onSelect: option.onSelect,
+        content: (
+          <>
+            <span className="mobile-vault-filter-item-main">
+              <span className="mobile-vault-filter-item-icon">{option.icon}</span>
+              <span>{option.label}</span>
+            </span>
+            {option.active ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
+          </>
+        ),
+      }))}
+    />
   );
 
   const createMenu = (
-    <div className={`create-menu-wrap ${props.isMobileLayout ? 'mobile-fab-wrap' : 'desktop-create-menu-wrap'}`} ref={props.createMenuRef}>
-      <button
-        type="button"
-        className={`btn btn-primary small ${props.isMobileLayout ? 'mobile-fab-trigger' : 'desktop-create-trigger'}`}
-        aria-label={t('txt_add')}
-        title={t('txt_add')}
-        onClick={props.onToggleCreateMenu}
-      >
-        <Plus size={14} className="btn-icon" />
-      </button>
-      {props.createMenuOpen && (
-        <div className="create-menu">
-          {createTypeOptions.map((option) => (
-            <button key={option.type} type="button" className="create-menu-item" onClick={() => props.onStartCreate(option.type)}>
-              <CreateTypeIcon type={option.type} />
-              <span>{option.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <MenuButton
+      wrapClassName={`create-menu-wrap ${props.isMobileLayout ? 'mobile-fab-wrap' : 'desktop-create-menu-wrap'}`}
+      triggerClassName={`btn btn-primary small ${props.isMobileLayout ? 'mobile-fab-trigger' : 'desktop-create-trigger'}`}
+      triggerAriaLabel={t('txt_add')}
+      triggerTitle={t('txt_add')}
+      menuClassName="create-menu"
+      itemRole="menuitem"
+      itemClassName="create-menu-item"
+      restoreFocusOnSelect={false}
+      triggerContent={<Plus size={14} className="btn-icon" />}
+      items={createTypeOptions.map((option) => ({
+        key: String(option.type),
+        onSelect: () => props.onStartCreate(option.type),
+        content: (
+          <>
+            <CreateTypeIcon type={option.type} />
+            <span>{option.label}</span>
+          </>
+        ),
+      }))}
+    />
   );
 
   return (
     <section className="list-col">
-      <div className="list-toolbar-stack" ref={mobileFilterRef}>
+      <div className="list-toolbar-stack">
         <div className={`list-head ${props.selectedCount > 0 ? 'selection-mode' : ''}`}>
           {props.selectedCount > 0 ? (
             <>
@@ -362,32 +324,31 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                   {renderMobileFilterMenu('duplicate', t('txt_duplicate_detection_mode'), duplicateModeSelected, <Copy size={14} />, duplicateModeOptions)}
                 </div>
               )}
-              <div className="sort-menu-wrap" ref={props.sortMenuRef}>
-                <button
-                  type="button"
-                  className={`btn btn-secondary small sort-trigger sort-trigger-labeled ${props.sortMenuOpen ? 'active' : ''}`}
-                  aria-label={t('txt_sort')}
-                  title={t('txt_sort')}
-                  onClick={props.onToggleSortMenu}
-                >
-                  <ArrowUpDown size={14} className="btn-icon" /> <span>{t('txt_sort')}</span>
-                </button>
-                {props.sortMenuOpen && (
-                  <div className="sort-menu">
-                    {vaultSortOptions.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`sort-menu-item ${props.sortMode === option.value ? 'active' : ''}`}
-                        onClick={() => props.onSelectSortMode(option.value)}
-                      >
-                        <span>{option.label}</span>
-                        {props.sortMode === option.value ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
-                      </button>
-                    ))}
-                  </div>
+              <MenuButton
+                wrapClassName="sort-menu-wrap"
+                triggerClassName={(open) => `btn btn-secondary small sort-trigger sort-trigger-labeled ${open ? 'active' : ''}`}
+                triggerAriaLabel={t('txt_sort')}
+                triggerTitle={t('txt_sort')}
+                menuClassName="sort-menu"
+                itemRole="menuitemradio"
+                itemClassName={(item) => `sort-menu-item ${item.active ? 'active' : ''}`}
+                triggerContent={(
+                  <>
+                    <ArrowUpDown size={14} className="btn-icon" /> <span>{t('txt_sort')}</span>
+                  </>
                 )}
-              </div>
+                items={vaultSortOptions.map((option) => ({
+                  key: option.value,
+                  active: props.sortMode === option.value,
+                  onSelect: () => props.onSelectSortMode(option.value),
+                  content: (
+                    <>
+                      <span>{option.label}</span>
+                      {props.sortMode === option.value ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
+                    </>
+                  ),
+                }))}
+              />
               <button type="button" className="btn btn-secondary small list-icon-btn" disabled={props.busy || props.loading} onClick={props.onSyncVault}>
                 <RefreshCw size={14} className="btn-icon" /> {t('txt_sync_vault')}
               </button>

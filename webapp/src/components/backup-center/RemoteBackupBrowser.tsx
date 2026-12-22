@@ -102,16 +102,21 @@ export function RemoteBackupBrowser(props: RemoteBackupBrowserProps) {
                 </div>
                 {props.visibleItems.map((item) => (
                   <div key={`${item.isDirectory ? 'd' : 'f'}:${item.path}`} className="backup-browser-row">
-                    <button
-                      type="button"
-                      className={`backup-browser-entry ${item.isDirectory ? 'dir' : 'file'}`}
-                      onClick={() => {
-                        if (item.isDirectory) props.onShowPath(item.path);
-                      }}
-                    >
-                      {item.isDirectory ? <FolderOpen size={16} className="btn-icon" /> : <FileArchive size={16} className="btn-icon" />}
-                      <span className="backup-browser-name">{item.name}</span>
-                    </button>
+                    {item.isDirectory ? (
+                      <button
+                        type="button"
+                        className="backup-browser-entry dir"
+                        onClick={() => props.onShowPath(item.path)}
+                      >
+                        <FolderOpen size={16} className="btn-icon" />
+                        <span className="backup-browser-name">{item.name}</span>
+                      </button>
+                    ) : (
+                      <div className="backup-browser-entry file">
+                        <FileArchive size={16} className="btn-icon" />
+                        <span className="backup-browser-name">{item.name}</span>
+                      </div>
+                    )}
                     <span className="backup-browser-meta backup-browser-modified">
                       {item.modifiedAt ? formatDateTime(item.modifiedAt) : t('txt_backup_remote_unknown_time')}
                     </span>

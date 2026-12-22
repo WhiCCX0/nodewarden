@@ -29,6 +29,7 @@ export function BackupDestinationSidebar(props: BackupDestinationSidebarProps) {
               key={destination.id}
               type="button"
               className={`backup-destination-item ${isSelected ? 'active' : ''}`}
+              aria-current={isSelected ? 'true' : undefined}
               onClick={() => props.onSelectDestination(destination.id)}
             >
               <span className="backup-destination-top">
