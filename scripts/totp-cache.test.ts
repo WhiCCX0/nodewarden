@@ -48,6 +48,25 @@ function makeBase32Secret(index: number): string {
   return `JBSWY3DPEHPK3PXP${suffix}`;
 }
 
+function encodeAsciiBase32(input: string): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    value = (value << 8) | input.charCodeAt(i);
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    out += alphabet[(value << (5 - bits)) & 31];
+  }
+  return out;
+}
+
 async function computeUncachedReference(rawSecret: string, nowMs: number) {
   clearTotpCache();
   const result = await calcTotpNow(rawSecret, nowMs);
@@ -58,9 +77,9 @@ async function computeUncachedReference(rawSecret: string, nowMs: number) {
 test('calcTotpNow returns identical results across cached hits, rollovers, custom periods, steam://, and invalid inputs', async () => {
   clearTotpCache();
 
-  // RFC 6238 SHA-1 test vector: secret = "12345678901234567890" (Base32: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ)
-  const rfcSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
-  const rfc8DigitUri = `otpauth://totp/RFC:test?secret=${rfcSecret}&digits=8&period=30&algorithm=SHA1`;
+  // RFC 6238 SHA-1 test vector: ASCII "12345678901234567890" encoded as Base32
+  const rfcVectorBase32 = encodeAsciiBase32('12345678901234567890');
+  const rfc8DigitUri = `otpauth://totp/RFC:test?secret=${rfcVectorBase32}&digits=8&period=30&algorithm=SHA1`;
   const rfcAt59s = await calcTotpNow(rfc8DigitUri, 59_000);
   assert.deepEqual(rfcAt59s, { code: '94287082', remain: 1, period: 30 });
 
