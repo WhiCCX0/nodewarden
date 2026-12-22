@@ -26,6 +26,8 @@ import {
   X,
 } from 'lucide-preact';
 import LoadingState from '@/components/LoadingState';
+import { AccessibleSearchInput, RowSelectionCheckbox } from '@/components/AccessibleFormControls';
+import { getSelectItemLabel, getVaultSearchLabel } from '@/lib/accessible-labels';
 import type { Cipher, Folder } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import {
@@ -128,11 +130,11 @@ const CipherListItem = memo(function CipherListItem(props: CipherListItemProps) 
         props.onSelectCipher(props.cipher.id);
       }}
     >
-      <input
-        type="checkbox"
+      <RowSelectionCheckbox
         className="row-check"
         checked={props.checked}
-        onClick={(event) => event.stopPropagation()}
+        ariaLabel={getSelectItemLabel(props.cipher.decName)}
+        stopPropagation
         onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
       />
       <button type="button" className="row-main" onClick={() => props.onSelectCipher(props.cipher.id)}>
@@ -331,9 +333,10 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                 </div>
               ) : (
                 <div className="search-input-wrap">
-                  <input
+                  <AccessibleSearchInput
                     className="search-input"
-                    placeholder={t('txt_search_items_count', { count: props.totalCipherCount })}
+                    ariaLabel={getVaultSearchLabel(props.totalCipherCount)}
+                    placeholder={getVaultSearchLabel(props.totalCipherCount)}
                     value={props.searchInput}
                     onInput={(e) => props.onSearchInput((e.currentTarget as HTMLInputElement).value)}
                     onCompositionStart={props.onSearchCompositionStart}

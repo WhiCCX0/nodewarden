@@ -614,7 +614,8 @@
     margin-bottom: 8px;
   }
 
-  .mobile-detail-sheet .field > span {
+  .mobile-detail-sheet .field > span,
+  .mobile-detail-sheet .field-fieldset > legend {
     margin: 0 0 4px;
     font-size: 13px;
     line-height: 1.2;

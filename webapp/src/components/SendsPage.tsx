@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
+import { AccessibleSearchInput, CheckboxGroup, RowSelectionCheckbox } from '@/components/AccessibleFormControls';
+import { getSelectItemLabel, getSendsSearchLabel } from '@/lib/accessible-labels';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -289,9 +291,10 @@ export default function SendsPage(props: SendsPageProps) {
 
       <section className="list-col">
         <div className="list-head">
-          <input
+          <AccessibleSearchInput
             className="search-input"
-            placeholder={t('txt_search_sends')}
+            ariaLabel={getSendsSearchLabel()}
+            placeholder={getSendsSearchLabel()}
             value={search}
             onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
           />
@@ -357,11 +360,11 @@ export default function SendsPage(props: SendsPageProps) {
                 setMobileSidebarOpen(false);
               }}
             >
-              <input
-                type="checkbox"
+              <RowSelectionCheckbox
                 className="row-check"
                 checked={!!selectedMap[send.id]}
-                onClick={(event) => event.stopPropagation()}
+                ariaLabel={getSelectItemLabel(send.decName)}
+                stopPropagation
                 onInput={(e) =>
                   setSelectedMap((prev) => ({
                     ...prev,
@@ -433,29 +436,28 @@ export default function SendsPage(props: SendsPageProps) {
                 <span>{t('txt_name')}</span>
                 <input className="input" value={draft.name} onInput={(e) => setDraft({ ...draft, name: (e.currentTarget as HTMLInputElement).value })} />
               </label>
-              <label className="field field-span-2">
-                <span>{t('txt_type')}</span>
-                <div className="send-options">
-                  <label>
-                    <input
-                      type="radio"
-                      checked={draft.type === 'file'}
-                      disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'file' })}
-                    />
-                    {t('txt_file')}
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      checked={draft.type === 'text'}
-                      disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'text' })}
-                    />
-                    {t('txt_text')}
-                  </label>
-                </div>
-              </label>
+              <CheckboxGroup legend={t('txt_type')} className="field field-span-2" optionsClassName="send-options">
+                <label>
+                  <input
+                    type="radio"
+                    name="send-type"
+                    checked={draft.type === 'file'}
+                    disabled={!isCreating}
+                    onInput={() => setDraft({ ...draft, type: 'file' })}
+                  />
+                  {t('txt_file')}
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="send-type"
+                    checked={draft.type === 'text'}
+                    disabled={!isCreating}
+                    onInput={() => setDraft({ ...draft, type: 'text' })}
+                  />
+                  {t('txt_text')}
+                </label>
+              </CheckboxGroup>
               {draft.type === 'file' ? (
                 <label className="field field-span-2">
                   <span>{t('txt_file')}</span>
@@ -503,13 +505,23 @@ export default function SendsPage(props: SendsPageProps) {
                 <span>{t('txt_notes')}</span>
                 <textarea className="input textarea" rows={5} value={draft.notes} onInput={(e) => setDraft({ ...draft, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
               </label>
-              <label className="field field-span-2">
-                <span>{t('txt_options')}</span>
-                <div className="send-options">
-                  <label><input type="checkbox" checked={draft.disabled} onInput={(e) => setDraft({ ...draft, disabled: (e.currentTarget as HTMLInputElement).checked })} /> {t('txt_disable_this_send')}</label>
-                  <label><input type="checkbox" checked={autoCopyLink} onInput={(e) => setAutoCopyLink((e.currentTarget as HTMLInputElement).checked)} /> {t('txt_auto_copy_link_after_save')}</label>
-                </div>
-              </label>
+              <CheckboxGroup
+                legend={t('txt_options')}
+                className="field field-span-2"
+                optionsClassName="send-options"
+                options={[
+                  {
+                    label: t('txt_disable_this_send'),
+                    checked: draft.disabled,
+                    onChange: (checked) => setDraft({ ...draft, disabled: checked }),
+                  },
+                  {
+                    label: t('txt_auto_copy_link_after_save'),
+                    checked: autoCopyLink,
+                    onChange: (checked) => setAutoCopyLink(checked),
+                  },
+                ]}
+              />
               </div>
               <div className="detail-actions">
               <button type="button" className="btn btn-primary small" disabled={busy} onClick={() => void saveDraft()}>

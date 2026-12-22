@@ -558,7 +558,7 @@
 }
 
 .jwt-warning-label {
-  @apply mb-1.5 text-[13px] font-bold;
+  @apply mb-1.5 block text-[13px] font-bold;
   color: #92400e;
 }
 

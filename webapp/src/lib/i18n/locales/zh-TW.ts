@@ -1542,6 +1542,12 @@ const zhTW: Record<string, string> = {
   "txt_password_security_check_failed": "無法完成外洩檢查。",
   "txt_create_subfolder": "建立子資料夾",
   "txt_nested_folder_help": "使用 / 建立多層目錄，例如 工作/郵件。請先建立父資料夾。重新命名資料夾不會同時重新命名其子資料夾。",
+  "txt_select_item_label": "選擇 {name}",
+  "txt_domain_input_label": "網域 {index}",
+  "txt_enable_domain_rule_label": "啟用 {domains}",
+  "txt_website_uri_label": "網站 {index}",
+  "txt_website_match_label": "網站 {index} 的比對偵測",
+  "txt_custom_field_value_named": "{label} 的值"
 };
 
 export default zhTW;

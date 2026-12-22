@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, ChevronDown, ChevronUp, ExternalLink, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-preact';
 import LoadingState from '@/components/LoadingState';
+import { AccessibleInput, AccessibleSearchInput, RowSelectionCheckbox } from '@/components/AccessibleFormControls';
+import { getDomainFilterLabel, getDomainInputLabel, getDomainRuleToggleLabel } from '@/lib/accessible-labels';
 import { t } from '@/lib/i18n';
 import type { CustomEquivalentDomain, DomainRules } from '@/lib/types';
 import { normalizeEquivalentDomain } from '@shared/domain-normalize';
@@ -296,10 +298,11 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
       <div className="domain-rule-inputs">
         {domains.map((domain, index) => (
           <div key={index} className="domain-rule-input-piece">
-            <input
+            <AccessibleInput
               className={`input domain-rule-inline-input${invalidIndexes.has(index) ? ' domain-rule-input-invalid' : ''}`}
               value={domain}
               placeholder="example.com"
+              ariaLabel={getDomainInputLabel(index)}
               aria-invalid={invalidIndexes.has(index)}
               onInput={(event) => onChange(index, (event.currentTarget as HTMLInputElement).value)}
             />
@@ -454,10 +457,9 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
                 </div>
               ) : (
                 <div key={rule.id} className={`domain-rule-row${expandedCustomRules.has(rule.id) ? ' domain-rule-row-expanded' : ''}`}>
-                  <input
-                    type="checkbox"
+                  <RowSelectionCheckbox
                     checked={!rule.excluded}
-                    aria-label={t('txt_enabled')}
+                    ariaLabel={getDomainRuleToggleLabel(rule.domains)}
                     onChange={(event) => setCustomRuleEnabled(ruleIndex, (event.currentTarget as HTMLInputElement).checked)}
                   />
                   <DomainRuleSummary
@@ -496,10 +498,11 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
           <div className="section-heading-row">
             <h3>{t('txt_global_equivalent_domains')}</h3>
             <div className="domain-rules-heading-actions">
-              <input
+              <AccessibleSearchInput
                 className="input domain-rules-filter"
                 value={filter}
-                placeholder={t('txt_search_domains')}
+                ariaLabel={getDomainFilterLabel()}
+                placeholder={getDomainFilterLabel()}
                 onInput={(event) => setFilter((event.currentTarget as HTMLInputElement).value)}
               />
             </div>
@@ -508,9 +511,9 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
           <div className="domain-rules-table">
             {filteredGlobals.map((entry) => (
               <div key={entry.type} className={`domain-rule-row domain-rule-readonly-row${expandedGlobalRules.has(entry.type) ? ' domain-rule-row-expanded' : ''}`}>
-                <input
-                  type="checkbox"
+                <RowSelectionCheckbox
                   checked={!excludedTypes.has(entry.type)}
+                  ariaLabel={getDomainRuleToggleLabel(entry.domains)}
                   onChange={() => toggleGlobal(entry.type)}
                 />
                 <DomainRuleSummary

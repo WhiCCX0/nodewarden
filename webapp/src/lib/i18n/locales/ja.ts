@@ -1541,7 +1541,13 @@ const ja: Record<string, string> = {
   "txt_open_vault": "保管庫を開く",
   "txt_check_password_breach": "漏洩をチェック",
   "txt_password_not_found_in_breaches": "漏洩データベースには見つかりませんでした",
-  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。"
+  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。",
+  "txt_select_item_label": "{name} を選択",
+  "txt_domain_input_label": "ドメイン {index}",
+  "txt_enable_domain_rule_label": "{domains} を有効化",
+  "txt_website_uri_label": "ウェブサイト {index}",
+  "txt_website_match_label": "ウェブサイト {index} の一致検出",
+  "txt_custom_field_value_named": "{label} の値"
 };
 
 export default ja;
