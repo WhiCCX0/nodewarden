@@ -140,8 +140,9 @@
   border-color: #35527a;
 }
 
-.theme-switch-input:focus + .theme-switch-slider {
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+.theme-switch-input:focus-visible + .theme-switch-slider {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .theme-switch-input:checked + .theme-switch-slider::before {
@@ -285,6 +286,10 @@
   line-height: var(--leading-snug);
   letter-spacing: var(--tracking-normal);
   color: var(--muted);
+}
+
+.side-sub-link:focus-visible {
+  outline-offset: -2px;
 }
 
 .side-sub-link:hover {

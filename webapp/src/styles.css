@@ -519,7 +519,6 @@ h4 {
 .search-input:focus {
   border-color: color-mix(in srgb, var(--primary) 58%, var(--line));
   background: var(--panel);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
 .btn {
