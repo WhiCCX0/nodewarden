@@ -2,7 +2,15 @@ import { zipSync, unzipSync, type UnzipFileInfo } from 'fflate';
 import type { Env } from '../types';
 import { APP_VERSION } from '../../shared/app-version';
 import { BACKUP_SETTINGS_CONFIG_KEY } from './backup-config';
-import { YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY } from './yubico-config';
+import {
+  PUSH_INSTALLATION_ID_KEY,
+  PUSH_INSTALLATION_KEY_KEY,
+} from './push-relay';
+import {
+  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+  YUBICO_CLIENT_ID_CONFIG_KEY,
+  YUBICO_SECRET_KEY_CONFIG_KEY,
+} from './yubico-config';
 import { exportPortableBackupSettingsEnvelope } from './backup-settings-crypto';
 import {
   getAttachmentObjectKey,
@@ -23,10 +31,20 @@ import {
 // - users.user_key_id is not exported; clients backfill it again after a restore.
 // - backup.settings.v1 is exported as portable-only; the current server runtime
 //   envelope must not leave the instance.
+// - Instance-scoped Yubico and push-relay service credentials are excluded and
+//   re-bootstrapped automatically on restore.
 type SqlRow = Record<string, string | number | null>;
 
 const BACKUP_FORMAT_VERSION = 1;
 const BACKUP_RUNNER_LOCK_CONFIG_KEY = 'backup.runner.lock.v1';
+const EXCLUDED_EXPORT_CONFIG_KEYS = new Set<string>([
+  BACKUP_RUNNER_LOCK_CONFIG_KEY,
+  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+  YUBICO_CLIENT_ID_CONFIG_KEY,
+  YUBICO_SECRET_KEY_CONFIG_KEY,
+  PUSH_INSTALLATION_ID_KEY,
+  PUSH_INSTALLATION_KEY_KEY,
+]);
 const BACKUP_FILE_HASH_PREFIX_LENGTH = 5;
 // Worker-side backup export must stay well below Cloudflare CPU limits.
 // Prefer store-only ZIP entries over heavier compression to keep exports reliable.
@@ -114,7 +132,7 @@ function sanitizeConfigRowsForExport(rows: SqlRow[]): SqlRow[] {
   const sanitized: SqlRow[] = [];
   for (const row of rows) {
     const key = String(row.key || '').trim();
-    if (!key || key === BACKUP_RUNNER_LOCK_CONFIG_KEY || key === YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY) continue;
+    if (!key || EXCLUDED_EXPORT_CONFIG_KEYS.has(key)) continue;
 
     if (key === BACKUP_SETTINGS_CONFIG_KEY) {
       const portableOnly = exportPortableBackupSettingsEnvelope(typeof row.value === 'string' ? row.value : null);

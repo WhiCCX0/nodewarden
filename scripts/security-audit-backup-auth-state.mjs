@@ -54,19 +54,31 @@ function archiveBytes(db, tableCounts = {}) {
   }, { level: 0 });
 }
 
-function createD1Mock({ exportMode = false } = {}) {
+const forbiddenServiceConfigRows = [
+  { key: 'globalSettings__yubico__clientId', value: 'CANARY_YUBICO_CLIENT_ID' },
+  { key: 'globalSettings__yubico__key', value: 'CANARY_YUBICO_SECRET_MARKER_001' },
+  { key: 'push.installation.id', value: 'CANARY_PUSH_INSTALLATION_ID' },
+  { key: 'push.installation.key', value: 'CANARY_PUSH_RELAY_SECRET_MARKER_002' },
+];
+
+function createD1Mock({ exportMode = false, configRows = [] } = {}) {
   const preparedSql = [];
+  const insertedConfigRows = [];
   const db = {
     prepare(sql) {
       preparedSql.push(sql);
       let bindings = [];
       const statement = {
         sql,
+        getBindings() {
+          return bindings;
+        },
         bind(...values) {
           bindings = values;
           return statement;
         },
         async all() {
+          if (exportMode && /FROM config\b/i.test(sql)) return { results: configRows };
           if (exportMode) return { results: [] };
           return { results: [] };
         },
@@ -75,7 +87,7 @@ function createD1Mock({ exportMode = false } = {}) {
             const table = String(bindings[0] || '').trim();
             return { sql: `CREATE TABLE ${table} (id TEXT)` };
           }
-          if (/SELECT COUNT\(\*\).*FROM config__restore/i.test(sql)) return { count: 1 };
+          if (/SELECT COUNT\(\*\).*FROM config__restore/i.test(sql)) return { count: insertedConfigRows.length };
           if (/SELECT COUNT\(\*\)/i.test(sql)) return { count: 0 };
           return null;
         },
@@ -86,17 +98,30 @@ function createD1Mock({ exportMode = false } = {}) {
       return statement;
     },
     async batch(statements) {
+      for (const statement of statements) {
+        if (/INSERT\s+(?:OR REPLACE\s+)?INTO\s+config__restore\b/i.test(statement.sql)) {
+          const [key, value] = statement.getBindings();
+          insertedConfigRows.push({ key, value });
+        }
+      }
       return statements.map(() => ({ success: true, meta: { changes: 0 } }));
     },
   };
-  return { db, preparedSql };
+  return { db, preparedSql, insertedConfigRows };
 }
 
-const exportMock = createD1Mock({ exportMode: true });
+const exportMock = createD1Mock({
+  exportMode: true,
+  configRows: [
+    { key: 'schema.version', value: '5' },
+    ...forbiddenServiceConfigRows,
+  ],
+});
 const exported = await buildBackupArchive({ DB: exportMock.db }, new Date(0), { includeAttachments: false });
 const exportedZip = unzipSync(exported.bytes);
 const exportedManifest = JSON.parse(new TextDecoder().decode(exportedZip['manifest.json']));
-const exportedDb = JSON.parse(new TextDecoder().decode(exportedZip['db.json']));
+const exportedDbText = new TextDecoder().decode(exportedZip['db.json']);
+const exportedDb = JSON.parse(exportedDbText);
 
 for (const table of forbiddenRuntimeTables) {
   assert(!(table in exportedDb), `Export contains forbidden runtime table: ${table}`);
@@ -104,7 +129,30 @@ for (const table of forbiddenRuntimeTables) {
   assert(!exportMock.preparedSql.some((sql) => sqlTouchesTable(sql, table)), `Export queried forbidden runtime table: ${table}`);
 }
 
+assert(
+  exportedDb.config.some((row) => row.key === 'schema.version' && row.value === '5'),
+  'Export dropped non-secret config row: schema.version'
+);
+assert(
+  exportedManifest.tableCounts.config === 1,
+  `Expected exported config table count to be 1, got ${exportedManifest.tableCounts.config}`
+);
+for (const forbidden of forbiddenServiceConfigRows) {
+  assert(
+    !exportedDb.config.some((row) => row.key === forbidden.key),
+    `Export contains forbidden service credential config key: ${forbidden.key}`
+  );
+  assert(
+    !exportedDbText.includes(forbidden.key) && !exportedDbText.includes(forbidden.value),
+    `Export db.json leaked forbidden service credential: ${forbidden.key}`
+  );
+}
+
 const legacyDb = emptyBackupDb({
+  config: [
+    { key: 'schema.version', value: '5' },
+    ...forbiddenServiceConfigRows,
+  ],
   devices: [{ device_identifier: 'device-secret' }],
   refresh_tokens: [{ token: 'refresh-secret' }],
   auth_requests: [{ access_code: 'approval-secret' }],
@@ -113,6 +161,7 @@ const legacyDb = emptyBackupDb({
   used_attachment_download_tokens: [{ token_hash: 'download-secret' }],
 });
 const legacyArchive = archiveBytes(legacyDb, {
+  config: legacyDb.config.length,
   devices: 1,
   refresh_tokens: 1,
   auth_requests: 1,
@@ -134,5 +183,19 @@ for (const table of forbiddenRuntimeTables) {
     `Restore touched forbidden runtime table: ${table}`
   );
 }
+assert(
+  restoreMock.insertedConfigRows.some((row) => row.key === 'schema.version' && row.value === '5'),
+  'Restore dropped non-secret config row: schema.version'
+);
+assert(
+  restoreMock.insertedConfigRows.some((row) => row.key === 'registered' && row.value === 'true'),
+  'Restore did not set registered=true'
+);
+for (const forbidden of forbiddenServiceConfigRows) {
+  assert(
+    !restoreMock.insertedConfigRows.some((row) => row.key === forbidden.key || row.value === forbidden.value),
+    `Restore imported forbidden service credential from legacy archive: ${forbidden.key}`
+  );
+}
 
-console.log('backup runtime authentication state exclusion: PASS');
+console.log('backup runtime authentication state and service credential exclusion: PASS');
