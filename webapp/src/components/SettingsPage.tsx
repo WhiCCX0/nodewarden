@@ -5,6 +5,8 @@ import qrcode from 'qrcode-generator';
 import type { AccountPasskeyCredential, Profile, TwoFactorPasskeyCredential, TwoFactorPasskeySettings, YubiKeyOtpSettings } from '@/lib/types';
 import { AVAILABLE_LOCALES, getLocale, setLocale, t, type Locale } from '@/lib/i18n';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import InlineAlert from '@/components/InlineAlert';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 
 interface SettingsPageProps {
   profile: Profile;
@@ -121,6 +123,9 @@ export default function SettingsPage(props: SettingsPageProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
+  const [passwordErrors, setPasswordErrors] = useState<{ currentPassword?: string; newPassword?: string; newPassword2?: string }>({});
+  const [totpErrors, setTotpErrors] = useState<{ secret?: string; token?: string }>({});
+  const [masterPasswordPromptError, setMasterPasswordPromptError] = useState('');
   const [passwordHint, setPasswordHint] = useState(props.profile.masterPasswordHint || '');
   const [secret, setSecret] = useState(() => randomBase32Secret(32));
   const [token, setToken] = useState('');
@@ -233,11 +238,13 @@ export default function SettingsPage(props: SettingsPageProps) {
     setMasterPasswordPrompt(null);
     setAccountPasskeyPromptId(null);
     setMasterPasswordPromptValue('');
+    setMasterPasswordPromptError('');
   }
 
   async function submitMasterPasswordPrompt(): Promise<void> {
     if (!masterPasswordPrompt || masterPasswordPromptSubmitting) return;
     const masterPassword = masterPasswordPromptValue;
+    setMasterPasswordPromptError('');
     setMasterPasswordPromptSubmitting(true);
     try {
       if (masterPasswordPrompt === 'enableTotp') {
@@ -289,8 +296,9 @@ export default function SettingsPage(props: SettingsPageProps) {
       setMasterPasswordPrompt(null);
       setAccountPasskeyPromptId(null);
       setMasterPasswordPromptValue('');
+      setMasterPasswordPromptError('');
     } catch (error) {
-      props.onNotify?.('error', error instanceof Error ? error.message : t('txt_master_password_is_required_2'));
+      setMasterPasswordPromptError(error instanceof Error ? error.message : t('txt_master_password_is_required_2'));
     } finally {
       setMasterPasswordPromptSubmitting(false);
     }
@@ -496,16 +504,41 @@ export default function SettingsPage(props: SettingsPageProps) {
 
   async function enableTotpFromManageDialog(): Promise<void> {
     if (totpLocked) return;
-    if (!secret.trim() || !token.trim()) {
-      props.onNotify?.('error', t('txt_secret_and_code_are_required'));
+    const nextErrors: { secret?: string; token?: string } = {};
+    if (!secret.trim()) nextErrors.secret = t('txt_secret_and_code_are_required');
+    if (!token.trim()) nextErrors.token = t('txt_secret_and_code_are_required');
+    if (Object.keys(nextErrors).length > 0) {
+      setTotpErrors(nextErrors);
       return;
     }
+    setTotpErrors({});
     try {
       await props.onEnableTotp(secret, token, totpManagePassword);
       setTotpLocked(true);
     } catch (error) {
       props.onNotify?.('error', error instanceof Error ? error.message : t('txt_enable_totp_failed'));
     }
+  }
+
+  async function handleChangePassword(): Promise<void> {
+    const nextErrors: { currentPassword?: string; newPassword?: string; newPassword2?: string } = {};
+    if (!currentPassword) {
+      nextErrors.currentPassword = t('txt_current_new_password_is_required');
+    }
+    if (!newPassword) {
+      nextErrors.newPassword = t('txt_current_new_password_is_required');
+    } else if (newPassword.length < 12) {
+      nextErrors.newPassword = t('txt_new_password_must_be_at_least_12_chars');
+    }
+    if (newPassword !== newPassword2) {
+      nextErrors.newPassword2 = t('txt_new_passwords_do_not_match');
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordErrors(nextErrors);
+      return;
+    }
+    setPasswordErrors({});
+    await props.onChangePassword(currentPassword, newPassword, newPassword2);
   }
 
   function closeCreatePasskeyDialog(): void {
@@ -633,26 +666,56 @@ export default function SettingsPage(props: SettingsPageProps) {
                 <label className="field">
                   <span>{t('txt_current_password')}</span>
                   <input
+                    id="settings-current-password"
                     className="input"
                     type="password"
                     value={currentPassword}
-                    onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)}
+                    {...getFieldErrorProps(getFieldErrorId('settings-current-password'), !!passwordErrors.currentPassword)}
+                    onInput={(e) => {
+                      setCurrentPassword((e.currentTarget as HTMLInputElement).value);
+                      if (passwordErrors.currentPassword) setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
+                    }}
                   />
+                  {passwordErrors.currentPassword ? <InlineAlert id={getFieldErrorId('settings-current-password')}>{passwordErrors.currentPassword}</InlineAlert> : null}
                 </label>
                 <div className="settings-vertical-fields">
                   <label className="field">
                     <span>{t('txt_new_password')}</span>
-                    <input className="input" type="password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
+                    <input
+                      id="settings-new-password"
+                      className="input"
+                      type="password"
+                      value={newPassword}
+                      {...getFieldErrorProps(getFieldErrorId('settings-new-password'), !!passwordErrors.newPassword)}
+                      onInput={(e) => {
+                        setNewPassword((e.currentTarget as HTMLInputElement).value);
+                        if (passwordErrors.newPassword || passwordErrors.newPassword2) {
+                          setPasswordErrors((prev) => ({ ...prev, newPassword: undefined, newPassword2: undefined }));
+                        }
+                      }}
+                    />
+                    {passwordErrors.newPassword ? <InlineAlert id={getFieldErrorId('settings-new-password')}>{passwordErrors.newPassword}</InlineAlert> : null}
                   </label>
                   <label className="field">
                     <span>{t('txt_confirm_password')}</span>
-                    <input className="input" type="password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
+                    <input
+                      id="settings-confirm-password"
+                      className="input"
+                      type="password"
+                      value={newPassword2}
+                      {...getFieldErrorProps(getFieldErrorId('settings-confirm-password'), !!passwordErrors.newPassword2)}
+                      onInput={(e) => {
+                        setNewPassword2((e.currentTarget as HTMLInputElement).value);
+                        if (passwordErrors.newPassword2) setPasswordErrors((prev) => ({ ...prev, newPassword2: undefined }));
+                      }}
+                    />
+                    {passwordErrors.newPassword2 ? <InlineAlert id={getFieldErrorId('settings-confirm-password')}>{passwordErrors.newPassword2}</InlineAlert> : null}
                   </label>
                 </div>
                 <button
                   type="button"
                   className="btn btn-danger"
-                  onClick={() => void props.onChangePassword(currentPassword, newPassword, newPassword2)}
+                  onClick={() => void handleChangePassword()}
                 >
                   <KeyRound size={14} className="btn-icon" />
                   {t('txt_change_password')}
@@ -875,12 +938,20 @@ export default function SettingsPage(props: SettingsPageProps) {
         <label className="field">
           <span>{t('txt_master_password')}</span>
           <input
+            id="settings-master-password-prompt"
             className="input"
             type="password"
             autoComplete="current-password"
             value={masterPasswordPromptValue}
-            onInput={(e) => setMasterPasswordPromptValue((e.currentTarget as HTMLInputElement).value)}
+            {...getFieldErrorProps(getFieldErrorId('settings-master-password-prompt'), !!masterPasswordPromptError)}
+            onInput={(e) => {
+              setMasterPasswordPromptValue((e.currentTarget as HTMLInputElement).value);
+              if (masterPasswordPromptError) setMasterPasswordPromptError('');
+            }}
           />
+          {masterPasswordPromptError ? (
+            <InlineAlert id={getFieldErrorId('settings-master-password-prompt')}>{masterPasswordPromptError}</InlineAlert>
+          ) : null}
         </label>
       </ConfirmDialog>
       <ConfirmDialog
@@ -902,7 +973,17 @@ export default function SettingsPage(props: SettingsPageProps) {
               <label className="field">
                 <span>{t('txt_authenticator_key')}</span>
                 <div className="totp-secret-input-wrap">
-                  <input className="input totp-secret-input" value={secret} disabled={totpLocked} onInput={(e) => setSecret((e.currentTarget as HTMLInputElement).value.toUpperCase())} />
+                  <input
+                    id="settings-totp-secret"
+                    className="input totp-secret-input"
+                    value={secret}
+                    disabled={totpLocked}
+                    {...getFieldErrorProps(getFieldErrorId('settings-totp-secret'), !!totpErrors.secret)}
+                    onInput={(e) => {
+                      setSecret((e.currentTarget as HTMLInputElement).value.toUpperCase());
+                      if (totpErrors.secret) setTotpErrors((prev) => ({ ...prev, secret: undefined }));
+                    }}
+                  />
                   <div className="totp-secret-actions">
                     <button
                       type="button"
@@ -910,7 +991,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                       disabled={totpLocked}
                       title={t('txt_regenerate')}
                       aria-label={t('txt_regenerate')}
-                      onClick={() => setSecret(randomBase32Secret(32))}
+                      onClick={() => {
+                        setSecret(randomBase32Secret(32));
+                        if (totpErrors.secret) setTotpErrors((prev) => ({ ...prev, secret: undefined }));
+                      }}
                     >
                       <RefreshCw size={14} className="btn-icon" />
                     </button>
@@ -928,10 +1012,22 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </button>
                   </div>
                 </div>
+                {totpErrors.secret ? <InlineAlert id={getFieldErrorId('settings-totp-secret')}>{totpErrors.secret}</InlineAlert> : null}
               </label>
               <label className="field">
                 <span>{t('txt_verification_code')}</span>
-                <input className="input" value={token} disabled={totpLocked} onInput={(e) => setToken((e.currentTarget as HTMLInputElement).value)} />
+                <input
+                  id="settings-totp-token"
+                  className="input"
+                  value={token}
+                  disabled={totpLocked}
+                  {...getFieldErrorProps(getFieldErrorId('settings-totp-token'), !!totpErrors.token)}
+                  onInput={(e) => {
+                    setToken((e.currentTarget as HTMLInputElement).value);
+                    if (totpErrors.token) setTotpErrors((prev) => ({ ...prev, token: undefined }));
+                  }}
+                />
+                {totpErrors.token ? <InlineAlert id={getFieldErrorId('settings-totp-token')}>{totpErrors.token}</InlineAlert> : null}
               </label>
               <div className="actions">
                 {totpLocked ? (

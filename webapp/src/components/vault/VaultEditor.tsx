@@ -4,7 +4,9 @@ import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, Refr
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import InlineAlert from '@/components/InlineAlert';
 import { normalizeTotpInput } from '@/lib/crypto';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { cardBrand } from '@/lib/import-format-shared';
@@ -388,7 +390,16 @@ export default function VaultEditor(props: VaultEditorProps) {
         </div>
         <label className="field">
           <span>{t('txt_name')}</span>
-          <input className="input" value={props.draft.name} onInput={(e) => props.onUpdateDraft({ name: (e.currentTarget as HTMLInputElement).value })} />
+          <input
+            id="vault-editor-name"
+            className="input"
+            value={props.draft.name}
+            {...getFieldErrorProps(
+              getFieldErrorId('vault-editor'),
+              Boolean(props.localError) && (!props.draft.name.trim() || props.localError === t('txt_item_name_is_required'))
+            )}
+            onInput={(e) => props.onUpdateDraft({ name: (e.currentTarget as HTMLInputElement).value })}
+          />
         </label>
       </div>
 
@@ -806,7 +817,7 @@ export default function VaultEditor(props: VaultEditorProps) {
           </button>
         )}
       </div>
-      {props.localError && <div className="local-error">{props.localError}</div>}
+      {props.localError && <InlineAlert id={getFieldErrorId('vault-editor')}>{props.localError}</InlineAlert>}
       {totpQrOpen && typeof document !== 'undefined' ? createPortal((
         <div className="dialog-mask totp-scan-mask open" onClick={(event) => event.target === event.currentTarget && setTotpQrOpen(false)}>
           <section className="dialog-card totp-scan-dialog open" role="dialog" aria-modal="true" aria-label={t('txt_scan_totp_qr')}>

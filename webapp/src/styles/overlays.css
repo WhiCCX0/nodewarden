@@ -198,12 +198,22 @@
 }
 
 .toast-stack {
-  @apply fixed grid list-none gap-2.5 p-0;
+  @apply fixed flex flex-col p-0;
   top: 16px;
   inset-inline-end: 16px;
   z-index: 1400;
   width: min(420px, calc(100vw - 20px));
   margin: 0;
+  pointer-events: none;
+}
+
+.toast-list {
+  @apply grid list-none gap-2.5 p-0;
+  margin: 0;
+}
+
+.toast-list:not(:empty) + .toast-list:not(:empty) {
+  margin-top: 10px;
 }
 
 .toast-item {
@@ -213,6 +223,7 @@
   color: #0f5132;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
   animation: toast-in 240ms var(--ease-out-strong) both;
+  pointer-events: auto;
 }
 
 .toast-item.error {

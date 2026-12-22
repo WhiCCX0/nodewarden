@@ -1,6 +1,8 @@
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import InlineAlert from '@/components/InlineAlert';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import {
   type AdminBackupImportResponse,
   type AdminBackupRunResponse,
@@ -1092,15 +1094,14 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
             type="password"
             autoComplete="current-password"
             value={backupPasswordValue}
-            aria-invalid={!!backupPasswordError}
-            aria-describedby={backupPasswordError ? 'backup-master-password-error' : undefined}
+            {...getFieldErrorProps(getFieldErrorId('backup-master-password'), !!backupPasswordError)}
             onInput={(event) => {
               setBackupPasswordValue((event.currentTarget as HTMLInputElement).value);
               if (backupPasswordError) setBackupPasswordError('');
             }}
           />
           {backupPasswordError ? (
-            <div id="backup-master-password-error" className="local-error" role="alert">{backupPasswordError}</div>
+            <InlineAlert id={getFieldErrorId('backup-master-password')}>{backupPasswordError}</InlineAlert>
           ) : null}
         </label>
       </ConfirmDialog>

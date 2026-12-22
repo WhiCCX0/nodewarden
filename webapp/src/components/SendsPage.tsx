@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import InlineAlert from '@/components/InlineAlert';
 import LoadingState from '@/components/LoadingState';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -84,6 +86,7 @@ export default function SendsPage(props: SendsPageProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<SendDraft | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; text?: string; file?: string }>({});
   const [showPassword, setShowPassword] = useState(false);
   const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
@@ -179,18 +182,21 @@ export default function SendsPage(props: SendsPageProps) {
 
   async function saveDraft(): Promise<void> {
     if (!draft) return;
+    const nextErrors: { name?: string; text?: string; file?: string } = {};
     if (!draft.name.trim()) {
-      props.onNotify('error', t('txt_name_is_required'));
-      return;
+      nextErrors.name = t('txt_name_is_required');
     }
     if (draft.type === 'text' && !draft.text.trim()) {
-      props.onNotify('error', t('txt_text_is_required'));
-      return;
+      nextErrors.text = t('txt_text_is_required');
     }
     if (draft.type === 'file' && isCreating && !draft.file) {
-      props.onNotify('error', t('txt_please_select_a_file'));
+      nextErrors.file = t('txt_please_select_a_file');
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
       return;
     }
+    setFieldErrors({});
     setBusy(true);
     try {
       if (isCreating) {
@@ -202,6 +208,7 @@ export default function SendsPage(props: SendsPageProps) {
       setIsEditing(false);
       setIsCreating(false);
       setDraft(null);
+      setFieldErrors({});
       setShowPassword(false);
       if (isMobileLayout) setMobilePanel('detail');
     } finally {
@@ -332,6 +339,7 @@ export default function SendsPage(props: SendsPageProps) {
               setIsCreating(true);
               setIsEditing(true);
               setDraft(buildDefaultDraft());
+              setFieldErrors({});
               setShowPassword(false);
               if (isMobileLayout) setMobilePanel('edit');
               setMobileSidebarOpen(false);
@@ -431,7 +439,17 @@ export default function SendsPage(props: SendsPageProps) {
               <div className="field-grid">
               <label className="field field-span-2">
                 <span>{t('txt_name')}</span>
-                <input className="input" value={draft.name} onInput={(e) => setDraft({ ...draft, name: (e.currentTarget as HTMLInputElement).value })} />
+                <input
+                  id="send-name"
+                  className="input"
+                  value={draft.name}
+                  {...getFieldErrorProps(getFieldErrorId('send-name'), !!fieldErrors.name)}
+                  onInput={(e) => {
+                    setDraft({ ...draft, name: (e.currentTarget as HTMLInputElement).value });
+                    if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
+                />
+                {fieldErrors.name ? <InlineAlert id={getFieldErrorId('send-name')}>{fieldErrors.name}</InlineAlert> : null}
               </label>
               <label className="field field-span-2">
                 <span>{t('txt_type')}</span>
@@ -441,7 +459,10 @@ export default function SendsPage(props: SendsPageProps) {
                       type="radio"
                       checked={draft.type === 'file'}
                       disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'file' })}
+                      onInput={() => {
+                        setDraft({ ...draft, type: 'file' });
+                        setFieldErrors((prev) => ({ ...prev, text: undefined, file: undefined }));
+                      }}
                     />
                     {t('txt_file')}
                   </label>
@@ -450,7 +471,10 @@ export default function SendsPage(props: SendsPageProps) {
                       type="radio"
                       checked={draft.type === 'text'}
                       disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'text' })}
+                      onInput={() => {
+                        setDraft({ ...draft, type: 'text' });
+                        setFieldErrors((prev) => ({ ...prev, text: undefined, file: undefined }));
+                      }}
                     />
                     {t('txt_text')}
                   </label>
@@ -459,12 +483,33 @@ export default function SendsPage(props: SendsPageProps) {
               {draft.type === 'file' ? (
                 <label className="field field-span-2">
                   <span>{t('txt_file')}</span>
-                  <input className="input" type="file" onInput={(e) => setDraft({ ...draft, file: (e.currentTarget as HTMLInputElement).files?.[0] || null })} />
+                  <input
+                    id="send-file"
+                    className="input"
+                    type="file"
+                    {...getFieldErrorProps(getFieldErrorId('send-file'), !!fieldErrors.file)}
+                    onInput={(e) => {
+                      setDraft({ ...draft, file: (e.currentTarget as HTMLInputElement).files?.[0] || null });
+                      if (fieldErrors.file) setFieldErrors((prev) => ({ ...prev, file: undefined }));
+                    }}
+                  />
+                  {fieldErrors.file ? <InlineAlert id={getFieldErrorId('send-file')}>{fieldErrors.file}</InlineAlert> : null}
                 </label>
               ) : (
                 <label className="field field-span-2">
                   <span>{t('txt_text')}</span>
-                  <textarea className="input textarea" rows={8} value={draft.text} onInput={(e) => setDraft({ ...draft, text: (e.currentTarget as HTMLTextAreaElement).value })} />
+                  <textarea
+                    id="send-text"
+                    className="input textarea"
+                    rows={8}
+                    value={draft.text}
+                    {...getFieldErrorProps(getFieldErrorId('send-text'), !!fieldErrors.text)}
+                    onInput={(e) => {
+                      setDraft({ ...draft, text: (e.currentTarget as HTMLTextAreaElement).value });
+                      if (fieldErrors.text) setFieldErrors((prev) => ({ ...prev, text: undefined }));
+                    }}
+                  />
+                  {fieldErrors.text ? <InlineAlert id={getFieldErrorId('send-text')}>{fieldErrors.text}</InlineAlert> : null}
                 </label>
               )}
               <label className="field">
@@ -523,6 +568,7 @@ export default function SendsPage(props: SendsPageProps) {
                   setIsEditing(false);
                   setIsCreating(false);
                   setDraft(null);
+                  setFieldErrors({});
                   setShowPassword(false);
                   if (isMobileLayout) setMobilePanel(selectedSend ? 'detail' : 'list');
                 }}

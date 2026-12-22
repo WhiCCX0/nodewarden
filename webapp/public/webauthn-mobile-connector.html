@@ -122,15 +122,29 @@
       }
 
       .msg {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
         border-radius: 10px;
-        padding: 11px 12px;
         font-size: 14px;
         line-height: 1.45;
       }
 
       .msg.show {
-        display: block;
+        position: static;
+        width: auto;
+        height: auto;
+        padding: 11px 12px;
+        margin: 0;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
       }
 
       .msg.info {
@@ -162,7 +176,7 @@
         <h1 id="webauthn-header">Verify your identity</h1>
         <p id="webauthn-copy">Use your security key to finish two-step verification.</p>
         <div class="form">
-          <div id="webauthn-status" class="msg" role="status" aria-live="polite" hidden></div>
+          <div id="webauthn-status" class="msg" role="status" aria-live="polite" aria-atomic="true"></div>
           <button id="webauthn-button" type="button" data-state="loading" aria-busy="true" aria-disabled="true">
             Preparing passkey…
           </button>

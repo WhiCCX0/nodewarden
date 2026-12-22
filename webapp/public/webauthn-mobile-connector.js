@@ -215,7 +215,6 @@ function initializePage() {
   }
 
   function setStatus(kind, message) {
-    status.hidden = !message;
     status.dataset.kind = kind;
     status.textContent = message || '';
     status.className = message ? `msg show ${kind}` : 'msg';

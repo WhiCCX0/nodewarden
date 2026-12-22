@@ -4,9 +4,11 @@ import { accessPublicSend, accessPublicSendFile, decryptPublicSend, decryptPubli
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { toBufferSource } from '@/lib/crypto';
 import { downloadBytesAsFile, readResponseBytesWithProgress } from '@/lib/download';
+import InlineAlert from '@/components/InlineAlert';
 import NotFoundPage from '@/components/NotFoundPage';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
 import { getDemoPublicSend, IS_DEMO_MODE } from '@/lib/demo';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import { t } from '@/lib/i18n';
 
 interface PublicSendPageProps {
@@ -234,7 +236,7 @@ export default function PublicSendPage(props: PublicSendPageProps) {
         title={sendData ? (sendData.decName || t('txt_no_name')) : t('txt_nodewarden_send')}
         eyebrow={sendData ? t('txt_nodewarden_send') : undefined}
       >
-        {loading && <p className="muted">{t('txt_loading')}</p>}
+        {loading && <p className="muted" role="status" aria-live="polite" aria-busy="true">{t('txt_loading')}</p>}
 
         {!loading && needPassword && (
           <form
@@ -247,11 +249,16 @@ export default function PublicSendPage(props: PublicSendPageProps) {
               <span>{t('txt_password')}</span>
               <div className="password-wrap">
                 <input
+                  id="public-send-password"
                   className="input"
                   type="password"
                   value={password}
                   autoComplete="current-password"
-                  onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)}
+                  {...getFieldErrorProps(getFieldErrorId('public-send-password'), !!error)}
+                  onInput={(e) => {
+                    setPassword((e.currentTarget as HTMLInputElement).value);
+                    if (error) setError('');
+                  }}
                 />
               </div>
             </label>
@@ -299,7 +306,7 @@ export default function PublicSendPage(props: PublicSendPageProps) {
             <Eye size={14} className="inline-status-icon" /> {t('txt_send_unavailable')}
           </p>
         )}
-        {!!error && <p className="local-error">{error}</p>}
+        {!!error && <InlineAlert id={getFieldErrorId('public-send-password')}>{error}</InlineAlert>}
       </StandalonePageFrame>
     </div>
   );

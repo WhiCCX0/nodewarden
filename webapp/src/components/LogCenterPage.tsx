@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, Database, RefreshCw, Save, Search, Server, Settings2, ShieldAlert, Smartphone, Trash2, UserRound } from 'lucide-preact';
+import InlineAlert from '@/components/InlineAlert';
 import LoadingState from '@/components/LoadingState';
 import type { AuditLogFilters } from '@/lib/api/admin';
 import { t } from '@/lib/i18n';
@@ -528,7 +529,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
             })}
             {loading && !logs.length && <LoadingState lines={5} compact />}
             {!loading && !logs.length && <div className="empty empty-comfortable">{t('txt_no_logs_found')}</div>}
-            {!!error && <div className="local-error">{error}</div>}
+            {!!error && <InlineAlert>{error}</InlineAlert>}
           </div>
           <div className="actions log-pagination">
             <button type="button" className="btn btn-secondary small" disabled={loading || offset <= 0} onClick={() => void load(Math.max(0, offset - PAGE_SIZE))}>
