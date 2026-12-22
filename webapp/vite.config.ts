@@ -190,7 +190,76 @@ self.addEventListener('fetch', (event) => {
 `;
 }
 
-function buildCacheVersion(isDemo: boolean, urls: string[]): string {
+const CORE_SHELL_URLS = [
+  '/',
+  '/index.html',
+  '/vault',
+  '/manifest.webmanifest',
+  '/nodewarden-logo.svg',
+  '/nodewarden-logo-bg.svg',
+  '/nodewarden-wordmark.svg',
+  '/favicon.ico',
+  '/favicon-32.png',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/logo-64.png',
+] as const;
+
+export type PrecacheBundleEntry =
+  | {
+      type: 'chunk';
+      isEntry?: boolean;
+      isDynamicEntry?: boolean;
+      imports?: readonly string[];
+    }
+  | {
+      type: 'asset';
+    };
+
+function isExcludedBundleFile(fileName: string): boolean {
+  return fileName === 'sw.js' || fileName === 'robots.txt' || fileName.endsWith('.map');
+}
+
+export function collectPrecacheUrls(bundle: Record<string, PrecacheBundleEntry>): string[] {
+  const buildUrls = new Set<string>(CORE_SHELL_URLS);
+  const visitedChunks = new Set<string>();
+  const chunkQueue: string[] = [];
+
+  for (const [fileName, output] of Object.entries(bundle)) {
+    if (isExcludedBundleFile(fileName)) continue;
+    if (output.type === 'asset') {
+      buildUrls.add(`/${fileName}`);
+      continue;
+    }
+    if (output.type === 'chunk' && output.isEntry) {
+      chunkQueue.push(fileName);
+    }
+  }
+
+  while (chunkQueue.length > 0) {
+    const fileName = chunkQueue.pop()!;
+    if (visitedChunks.has(fileName)) continue;
+    visitedChunks.add(fileName);
+    if (isExcludedBundleFile(fileName)) continue;
+
+    const output = bundle[fileName];
+    if (!output || output.type !== 'chunk') continue;
+    if (output.isDynamicEntry && !output.isEntry) continue;
+
+    buildUrls.add(`/${fileName}`);
+
+    for (const importedFile of output.imports ?? []) {
+      if (!visitedChunks.has(importedFile)) {
+        chunkQueue.push(importedFile);
+      }
+    }
+  }
+
+  return Array.from(buildUrls).sort();
+}
+
+export function buildCacheVersion(isDemo: boolean, urls: string[]): string {
   const digest = createHash('sha256')
     .update(`${isDemo ? 'demo' : 'app'}\n${urls.join('\n')}`)
     .digest('hex')
@@ -202,32 +271,8 @@ function pwaServiceWorkerPlugin(isDemo: boolean): Plugin {
   return {
     name: 'nodewarden-pwa-service-worker',
     generateBundle(_, bundle) {
-      const urls = new Set<string>([
-        '/',
-        '/index.html',
-        '/vault',
-        '/manifest.webmanifest',
-        '/nodewarden-logo.svg',
-        '/nodewarden-logo-bg.svg',
-        '/nodewarden-wordmark.svg',
-        '/favicon.ico',
-        '/favicon-32.png',
-        '/apple-touch-icon.png',
-        '/icon-192.png',
-        '/icon-512.png',
-        '/logo-64.png',
-      ]);
-      const buildUrls = new Set<string>(urls);
-
-      for (const [fileName, output] of Object.entries(bundle)) {
-        if (output.type !== 'chunk' && output.type !== 'asset') continue;
-        if (fileName === 'sw.js' || fileName === 'robots.txt') continue;
-        if (fileName.endsWith('.map')) continue;
-        buildUrls.add(`/${fileName}`);
-      }
-
-      const sortedUrls = Array.from(buildUrls).sort();
-      const version = buildCacheVersion(isDemo, Array.from(buildUrls).sort());
+      const sortedUrls = collectPrecacheUrls(bundle);
+      const version = buildCacheVersion(isDemo, sortedUrls);
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
