@@ -54,20 +54,28 @@ jobs:
           fi
 
           if ! git merge --no-edit upstream/main; then
-            conflicts="$(git diff --name-only --diff-filter=U | LC_ALL=C sort)"
-            expected=$'package-lock.json\npackage.json'
-
-            if [[ "$conflicts" != "$expected" ]]; then
-              git merge --abort || true
-              echo "::error::Upstream merge has conflicts outside package.json and package-lock.json; manual review required."
-              printf 'Conflicting files:\n%s\n' "$conflicts"
+            mapfile -d '' -t conflicts < <(git diff --name-only --diff-filter=U -z)
+            if (( ${#conflicts[@]} == 0 )); then
+              echo "::error::Merge failed without resolvable conflicts."
               exit 1
             fi
+            manifest_conflict=false
+            for file in "${conflicts[@]}"; do
+              case "$file" in
+                package.json) manifest_conflict=true ;;
+                package-lock.json) ;;
+                *)
+                  git merge --abort
+                  printf 'Manual review required for %q\n' "$file"
+                  exit 1
+                  ;;
+              esac
+            done
 
-            echo "Resolving package manifest conflicts while preserving newer fork overrides."
-            git checkout --theirs -- package.json package-lock.json
-
-            FORK_BASE="$base" node --input-type=module <<'NODE'
+            # Keep the clean merge of either file. Rebuild only conflicted inputs.
+            git restore --source=upstream/main --worktree -- "${conflicts[@]}"
+            if [[ "$manifest_conflict" == true ]]; then
+              FORK_BASE="$base" node --input-type=module <<'NODE'
             import { execFileSync } from 'node:child_process';
             import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -146,23 +154,11 @@ jobs:
 
             writeFileSync('package.json', `${JSON.stringify(upstreamPackage, null, 2)}\n`);
           NODE
+            fi
 
             # Regenerate the lockfile from the merged manifest, without running
             # package lifecycle scripts. npm ci and the full checks run below.
             npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-            node --input-type=module <<'NODE'
-            import { readFileSync } from 'node:fs';
-
-            const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-            const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8'));
-            const expected = manifest.overrides?.undici;
-            const actual = lockfile.packages?.['node_modules/undici']?.version;
-            if (expected && actual !== expected) {
-              throw new Error(`Lockfile undici version mismatch: expected ${expected}, got ${actual ?? 'missing'}.`);
-            }
-            console.log(`Resolved undici version: ${actual ?? 'not pinned'}`);
-          NODE
 
             git add package.json package-lock.json
             if [[ -n "$(git diff --name-only --diff-filter=U)" ]]; then
@@ -176,6 +172,31 @@ jobs:
             echo "::error::Upstream changed deployment settings or the sync workflow; manual review required."
             exit 1
           fi
+
+          # These two security updates live in the lockfile only. Check clean merges too.
+          FORK_BASE="$base" node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const before = JSON.parse(execFileSync('git', ['show', process.env.FORK_BASE + ':package-lock.json'])).packages;
+          const after = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+          const expected = manifest.overrides?.undici;
+          const actual = after['node_modules/undici']?.version;
+          if (expected && actual !== expected) {
+            throw new Error('Lockfile undici version mismatch: expected ' + expected + ', got ' + actual);
+          }
+          for (const name of ['vite', 'semver']) {
+            const key = 'node_modules/' + name;
+            const from = before[key]?.version;
+            const to = after[key]?.version;
+            if (!from || from === to) continue;
+            const stable = /^\d+\.\d+\.\d+$/;
+            if (!stable.test(from) || !stable.test(to) || to.localeCompare(from, 'en', { numeric: true }) < 0) {
+              throw new Error('Manual review required for ' + name + ': ' + from + ' -> ' + to);
+            }
+          }
+          NODE
 
           git diff --check "$base" HEAD
           echo "updated=true" >> "$GITHUB_OUTPUT"
