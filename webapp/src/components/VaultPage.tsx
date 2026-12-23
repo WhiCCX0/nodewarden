@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
@@ -80,16 +80,13 @@ export default function VaultPage(props: VaultPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchComposing, setSearchComposing] = useState(false);
   const [sortMode, setSortMode] = useState<VaultSortMode>('edited');
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [folderSortMode, setFolderSortMode] = useState<VaultSortMode>('name');
-  const [folderSortMenuOpen, setFolderSortMenuOpen] = useState(false);
   const [duplicateMode, setDuplicateMode] = useState<DuplicateDetectionMode>('exact');
   const [sidebarFilter, setSidebarFilter] = useState<SidebarFilter>({ kind: 'all' });
   const [selectedCipherId, setSelectedCipherId] = useState('');
   const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
   const pendingFocusCipherIdRef = useRef<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [draft, setDraft] = useState<VaultDraft | null>(null);
@@ -122,9 +119,6 @@ export default function VaultPage(props: VaultPageProps) {
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const createMenuRef = useRef<HTMLDivElement | null>(null);
-  const sortMenuRef = useRef<HTMLDivElement | null>(null);
-  const folderSortMenuRef = useRef<HTMLDivElement | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const listPanelRef = useRef<HTMLDivElement | null>(null);
   const mobileSidebarToggleKeyRef = useRef(props.mobileSidebarToggleKey);
@@ -209,63 +203,6 @@ export default function VaultPage(props: VaultPageProps) {
     resizeObserver.observe(node);
     return () => resizeObserver.disconnect();
   }, []);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!createMenuOpen) return;
-      const target = event.target as Node | null;
-      if (createMenuRef.current && target && !createMenuRef.current.contains(target)) {
-        setCreateMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCreateMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [createMenuOpen]);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!sortMenuOpen) return;
-      const target = event.target as Node | null;
-      if (sortMenuRef.current && target && !sortMenuRef.current.contains(target)) {
-        setSortMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSortMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [sortMenuOpen]);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!folderSortMenuOpen) return;
-      const target = event.target as Node | null;
-      if (folderSortMenuRef.current && target && !folderSortMenuRef.current.contains(target)) {
-        setFolderSortMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFolderSortMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [folderSortMenuOpen]);
 
   useEffect(() => {
     setRepromptApprovedCipherId(null);
@@ -656,7 +593,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setDraft(createEmptyDraft(type));
     setIsCreating(true);
     setIsEditing(true);
-    setCreateMenuOpen(false);
     setSelectedCipherId('');
     setShowPassword(false);
     setHiddenFieldVisibleMap({});
@@ -1118,10 +1054,8 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setSearchComposing(false);
     setSearchInput(value);
   }, []);
-  const handleToggleSortMenu = useCallback(() => setSortMenuOpen((open) => !open), []);
   const handleSelectSortMode = useCallback((value: VaultSortMode) => {
     setSortMode(value);
-    setSortMenuOpen(false);
   }, []);
   const handleSyncVault = useCallback(() => { void syncVault(); }, [props.onRefresh]);
   const handleOpenBulkDelete = useCallback(() => setBulkDeleteOpen(true), []);
@@ -1158,7 +1092,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     for (const cipher of filteredCiphers) map[cipher.id] = true;
     setSelectedMap(map);
   }, [filteredCiphers]);
-  const handleToggleCreateMenu = useCallback(() => setCreateMenuOpen((open) => !open), []);
   const handleBulkRestore = useCallback(() => { void confirmBulkRestore(); }, [selectedMap, props.onBulkRestore]);
   const handleBulkArchive = useCallback(() => setBulkArchiveOpen(true), []);
   const handleBulkUnarchive = useCallback(() => { void confirmBulkUnarchive(); }, [selectedMap, props.onBulkUnarchive]);
@@ -1197,10 +1130,8 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setPendingRenameFolder(folder);
     setRenameFolderName(folder.decName || folder.name || '');
   }, []);
-  const handleToggleFolderSortMenu = useCallback(() => setFolderSortMenuOpen((open) => !open), []);
   const handleSelectFolderSortMode = useCallback((value: VaultSortMode) => {
     setFolderSortMode(value);
-    setFolderSortMenuOpen(false);
   }, []);
   const handleMobileSidebarMaskClick = useCallback(() => {
     if (!mobileSidebarOpen) return;
@@ -1223,15 +1154,12 @@ const folderName = useCallback((id: string | null | undefined): string => {
           isMobileLayout={isMobileLayout}
           mobileSidebarOpen={mobileSidebarOpen}
           folderSortMode={folderSortMode}
-          folderSortMenuOpen={folderSortMenuOpen}
-          folderSortMenuRef={folderSortMenuRef}
           onCloseMobileSidebar={handleCloseMobileSidebar}
           onChangeFilter={setSidebarFilter}
           onOpenDeleteAllFolders={handleOpenDeleteAllFolders}
           onOpenCreateFolder={handleOpenCreateFolder}
           onOpenRenameFolder={handleOpenRenameFolder}
           onOpenDeleteFolder={setPendingDeleteFolder}
-          onToggleFolderSortMenu={handleToggleFolderSortMenu}
           onSelectFolderSortMode={handleSelectFolderSortMode}
         />
 
@@ -1242,7 +1170,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
           folders={props.folders}
           searchInput={searchInput}
           sortMode={sortMode}
-          sortMenuOpen={sortMenuOpen}
           duplicateMode={duplicateMode}
           selectedCount={selectedCount}
           totalCipherCount={totalCipherCount}
@@ -1255,15 +1182,11 @@ const folderName = useCallback((id: string | null | undefined): string => {
           sidebarFilter={sidebarFilter}
           isMobileLayout={isMobileLayout}
           mobileFabVisible={!isMobileLayout || mobilePanel === 'list'}
-          createMenuOpen={createMenuOpen}
-          createMenuRef={createMenuRef}
-          sortMenuRef={sortMenuRef}
           listPanelRef={listPanelRef}
           onSearchInput={setSearchInput}
           onClearSearch={handleClearSearch}
           onSearchCompositionStart={handleSearchCompositionStart}
           onSearchCompositionEnd={handleSearchCompositionEnd}
-          onToggleSortMenu={handleToggleSortMenu}
           onSelectSortMode={handleSelectSortMode}
           onDuplicateModeChange={setDuplicateMode}
           onChangeFilter={setSidebarFilter}
@@ -1272,7 +1195,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
           onSelectDuplicates={handleSelectDuplicates}
           onSelectUniqueFromDuplicates={handleSelectUniqueFromDuplicates}
           onSelectAll={handleSelectAll}
-          onToggleCreateMenu={handleToggleCreateMenu}
           onStartCreate={startCreate}
           onBulkRestore={handleBulkRestore}
           onBulkArchive={handleBulkArchive}

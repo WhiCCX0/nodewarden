@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Check, Copy, Download, LoaderCircle, Minus, Plus, RefreshCw, ShieldCheck } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { TabList, TabPanel } from '@/components/ui/TabList';
 import { t } from '@/lib/i18n';
 import {
   clampInteger,
@@ -125,22 +126,28 @@ export default function PasswordGeneratorPage() {
     setCopied(false);
   };
 
+  const modeTabs: Array<{ id: GeneratorMode; label: string }> = [
+    { id: 'password', label: t('txt_password') },
+    { id: 'passphrase', label: t('txt_passphrase') },
+    { id: 'pin', label: t('txt_generator_pin') },
+    { id: 'username', label: t('txt_generator_username') },
+    { id: 'email', label: t('txt_generator_email_alias') },
+    { id: 'sshKey', label: t('txt_generator_ssh_key') },
+  ];
+
   return (
     <section className="generator-page" aria-label={t('txt_password_generator')}>
       <div className="generator-layout">
         <section className="generator-output-card" aria-live="polite">
-          <div className="settings-category-tabs generator-mode-tabs" role="tablist" aria-label={t('txt_generator_type')}>
-            {([
-              ['password', 'txt_password'],
-              ['passphrase', 'txt_passphrase'],
-              ['pin', 'txt_generator_pin'],
-              ['username', 'txt_generator_username'],
-              ['email', 'txt_generator_email_alias'],
-              ['sshKey', 'txt_generator_ssh_key'],
-            ] as const).map(([mode, label]) => (
-              <button key={mode} type="button" role="tab" aria-selected={settings.mode === mode} className={`settings-category-tab ${settings.mode === mode ? 'active' : ''}`} onClick={() => changeMode(mode)}>{t(label)}</button>
-            ))}
-          </div>
+          <TabList
+            idPrefix="generator-mode"
+            items={modeTabs}
+            value={settings.mode}
+            onChange={changeMode}
+            ariaLabel={t('txt_generator_type')}
+            className="settings-category-tabs generator-mode-tabs"
+            tabClassName="settings-category-tab"
+          />
           {settings.mode === 'sshKey' ? (
             <SshKeyOutput value={sshKey} loading={sshKeyLoading} error={sshKeyError} comment={settings.sshKey.comment} />
           ) : <output className={`generator-value ${generated ? '' : 'empty'}`} aria-label={t('txt_generated_value')}>{generated || t('txt_generator_email_required_hint')}</output>}
@@ -162,39 +169,48 @@ export default function PasswordGeneratorPage() {
           <p className="generator-security-note"><Check size={15} />{t(settings.mode === 'sshKey' ? 'txt_generator_ssh_security_note' : 'txt_generator_security_note')}</p>
         </section>
 
-        <section className="generator-options-card" aria-labelledby="generator-options-title">
-          <h2 id="generator-options-title">{t('txt_options')}</h2>
-          {settings.mode === 'password' && (
-            <PasswordOptionFields options={settings.password} onChange={changePasswordOption} onCharacterTypeChange={changeCharacterType} />
-          )}
-          {settings.mode === 'passphrase' && (
-            <>
-              <GeneratorNumberStepper id="words" label={t('txt_generator_words')} value={settings.passphrase.words} minimum={3} maximum={20} fallback={6} onChange={(value) => changePassphraseOption('words', value)} />
-              <label className="generator-select-field" htmlFor="generator-word-list"><span>{t('txt_generator_word_list')}</span><select id="generator-word-list" className="input" value={settings.passphrase.wordList} onChange={(event) => changePassphraseOption('wordList', event.currentTarget.value as 'eff' | 'custom')}><option value="eff">{t('txt_generator_eff_word_list')}</option><option value="custom">{t('txt_generator_custom_word_list')}</option></select></label>
-              {settings.passphrase.wordList === 'custom' && <label className="generator-text-field" htmlFor="generator-custom-words"><span>{t('txt_generator_custom_words')}</span><textarea id="generator-custom-words" className="input generator-word-list-input" rows={6} spellcheck={false} placeholder={t('txt_generator_custom_words_placeholder')} value={settings.passphrase.customWords} onInput={(event) => changePassphraseOption('customWords', event.currentTarget.value)} /></label>}
-              <label className="generator-number-field" htmlFor="generator-separator"><span>{t('txt_generator_separator')}</span><input id="generator-separator" className="input" type="text" maxLength={1} value={settings.passphrase.separator} onInput={(event) => changePassphraseOption('separator', event.currentTarget.value.slice(0, 1))} /></label>
-              <div className="generator-option-group">
-                <GeneratorToggle checked={settings.passphrase.capitalize} onChange={(checked) => changePassphraseOption('capitalize', checked)} label={t('txt_generator_capitalize')} />
-                <GeneratorToggle checked={settings.passphrase.includeNumber} onChange={(checked) => changePassphraseOption('includeNumber', checked)} label={t('txt_generator_include_number')} />
-              </div>
-            </>
-          )}
-          {settings.mode === 'pin' && (
-            <>
-              <GeneratorNumberStepper id="pin-length" label={t('txt_generator_length')} value={settings.pin.length} minimum={3} maximum={64} fallback={6} onChange={(value) => changePinOption('length', value)} />
-              <p className="generator-options-note">{t('txt_generator_pin_description')}</p>
-            </>
-          )}
-          {settings.mode === 'username' && (
-            <UsernameOptionFields options={settings.username} onChange={changeUsernameOption} />
-          )}
-          {settings.mode === 'email' && (
-            <EmailOptionFields options={settings.email} onChange={changeEmailOption} />
-          )}
-          {settings.mode === 'sshKey' && (
-            <SshKeyOptionFields options={settings.sshKey} onChange={changeSshKeyOption} />
-          )}
-        </section>
+        {modeTabs.map((tab) => (
+          <TabPanel
+            key={tab.id}
+            idPrefix="generator-mode"
+            tabId={tab.id}
+            active={settings.mode === tab.id}
+            className="generator-options-card"
+            ariaLabelledBy={settings.mode === tab.id ? 'generator-options-title' : undefined}
+          >
+            <h2 id="generator-options-title">{t('txt_options')}</h2>
+            {tab.id === 'password' && (
+              <PasswordOptionFields options={settings.password} onChange={changePasswordOption} onCharacterTypeChange={changeCharacterType} />
+            )}
+            {tab.id === 'passphrase' && (
+              <>
+                <GeneratorNumberStepper id="words" label={t('txt_generator_words')} value={settings.passphrase.words} minimum={3} maximum={20} fallback={6} onChange={(value) => changePassphraseOption('words', value)} />
+                <label className="generator-select-field" htmlFor="generator-word-list"><span>{t('txt_generator_word_list')}</span><select id="generator-word-list" className="input" value={settings.passphrase.wordList} onChange={(event) => changePassphraseOption('wordList', event.currentTarget.value as 'eff' | 'custom')}><option value="eff">{t('txt_generator_eff_word_list')}</option><option value="custom">{t('txt_generator_custom_word_list')}</option></select></label>
+                {settings.passphrase.wordList === 'custom' && <label className="generator-text-field" htmlFor="generator-custom-words"><span>{t('txt_generator_custom_words')}</span><textarea id="generator-custom-words" className="input generator-word-list-input" rows={6} spellcheck={false} placeholder={t('txt_generator_custom_words_placeholder')} value={settings.passphrase.customWords} onInput={(event) => changePassphraseOption('customWords', event.currentTarget.value)} /></label>}
+                <label className="generator-number-field" htmlFor="generator-separator"><span>{t('txt_generator_separator')}</span><input id="generator-separator" className="input" type="text" maxLength={1} value={settings.passphrase.separator} onInput={(event) => changePassphraseOption('separator', event.currentTarget.value.slice(0, 1))} /></label>
+                <div className="generator-option-group">
+                  <GeneratorToggle checked={settings.passphrase.capitalize} onChange={(checked) => changePassphraseOption('capitalize', checked)} label={t('txt_generator_capitalize')} />
+                  <GeneratorToggle checked={settings.passphrase.includeNumber} onChange={(checked) => changePassphraseOption('includeNumber', checked)} label={t('txt_generator_include_number')} />
+                </div>
+              </>
+            )}
+            {tab.id === 'pin' && (
+              <>
+                <GeneratorNumberStepper id="pin-length" label={t('txt_generator_length')} value={settings.pin.length} minimum={3} maximum={64} fallback={6} onChange={(value) => changePinOption('length', value)} />
+                <p className="generator-options-note">{t('txt_generator_pin_description')}</p>
+              </>
+            )}
+            {tab.id === 'username' && (
+              <UsernameOptionFields options={settings.username} onChange={changeUsernameOption} />
+            )}
+            {tab.id === 'email' && (
+              <EmailOptionFields options={settings.email} onChange={changeEmailOption} />
+            )}
+            {tab.id === 'sshKey' && (
+              <SshKeyOptionFields options={settings.sshKey} onChange={changeSshKeyOption} />
+            )}
+          </TabPanel>
+        ))}
       </div>
     </section>
   );

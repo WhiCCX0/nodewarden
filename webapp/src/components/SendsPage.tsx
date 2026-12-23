@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
+import { SelectableListRow } from '@/components/ui/SelectableListRow';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -269,18 +270,18 @@ export default function SendsPage(props: SendsPageProps) {
         )}
         <div className="sidebar-block">
           <div className="sidebar-title">{t('txt_all_sends')}</div>
-          <button type="button" className={`tree-btn ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>
+          <button type="button" className={`tree-btn ${typeFilter === 'all' ? 'active' : ''}`} aria-current={typeFilter === 'all' ? 'true' : undefined} onClick={() => setTypeFilter('all')}>
             <LayoutGrid size={14} className="tree-icon" />
             <span className="tree-label">{t('txt_all_sends')}</span>
           </button>
         </div>
         <div className="sidebar-block">
           <div className="sidebar-title">{t('txt_type')}</div>
-          <button type="button" className={`tree-btn ${typeFilter === 'text' ? 'active' : ''}`} onClick={() => setTypeFilter('text')}>
+          <button type="button" className={`tree-btn ${typeFilter === 'text' ? 'active' : ''}`} aria-current={typeFilter === 'text' ? 'true' : undefined} onClick={() => setTypeFilter('text')}>
             <FileText size={14} className="tree-icon" />
             <span className="tree-label">{t('txt_text')}</span>
           </button>
-          <button type="button" className={`tree-btn ${typeFilter === 'file' ? 'active' : ''}`} onClick={() => setTypeFilter('file')}>
+          <button type="button" className={`tree-btn ${typeFilter === 'file' ? 'active' : ''}`} aria-current={typeFilter === 'file' ? 'true' : undefined} onClick={() => setTypeFilter('file')}>
             <File size={14} className="tree-icon" />
             <span className="tree-label">{t('txt_file')}</span>
           </button>
@@ -342,37 +343,22 @@ export default function SendsPage(props: SendsPageProps) {
         </div>
         <div className="list-panel">
           {props.loading && !filteredSends.length && <LoadingState lines={6} compact />}
-          {filteredSends.map((send, index) => (
-            <div
-              key={send.id}
-              className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id ? 'active' : ''}`}
-              onClick={(event) => {
-                const target = event.target as HTMLElement;
-                if (target.closest('.row-check')) return;
-                setSelectedId(send.id);
-                setIsEditing(false);
-                setIsCreating(false);
-                setDraft(null);
-                if (isMobileLayout) setMobilePanel('detail');
-                setMobileSidebarOpen(false);
-              }}
-            >
-              <input
-                type="checkbox"
-                className="row-check"
+          {filteredSends.map((send, index) => {
+            const sendTitle = send.decName || t('txt_no_name');
+            return (
+              <SelectableListRow
+                key={send.id}
+                selected={selectedId === send.id}
                 checked={!!selectedMap[send.id]}
-                onClick={(event) => event.stopPropagation()}
-                onInput={(e) =>
+                checkboxLabel={t('txt_select_device_name', { name: sendTitle })}
+                className={`stagger-item stagger-delay-${Math.min(index, 10)}`}
+                onToggleChecked={(checked) =>
                   setSelectedMap((prev) => ({
                     ...prev,
-                    [send.id]: (e.currentTarget as HTMLInputElement).checked,
+                    [send.id]: checked,
                   }))
                 }
-              />
-              <button
-                type="button"
-                className="row-main"
-                onClick={() => {
+                onSelect={() => {
                   setSelectedId(send.id);
                   setIsEditing(false);
                   setIsCreating(false);
@@ -387,15 +373,15 @@ export default function SendsPage(props: SendsPageProps) {
                   </span>
                 </div>
                 <div className="list-text">
-                  <span className="list-title" title={send.decName || t('txt_no_name')}>{send.decName || t('txt_no_name')}</span>
+                  <span className="list-title" title={sendTitle}>{sendTitle}</span>
                   <span className="list-sub">
                     {!!send.password && <><Lock size={12} className="inline-icon" /> </>}
                     {Number(send.type) === 1 ? t('txt_file') : t('txt_text')} - {t('txt_accessed_count_times', { count: send.accessCount || 0 })}
                   </span>
                 </div>
-              </button>
-            </div>
-          ))}
+              </SelectableListRow>
+            );
+          })}
           {!props.loading && !filteredSends.length && <div className="empty">{t('txt_no_sends')}</div>}
         </div>
       </section>

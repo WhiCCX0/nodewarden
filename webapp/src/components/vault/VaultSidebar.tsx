@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { RefObject } from 'preact';
+import { MenuButton } from '@/components/ui/MenuButton';
 import {
   Archive,
   ArrowUpDown,
@@ -38,15 +38,12 @@ interface VaultSidebarProps {
   isMobileLayout: boolean;
   mobileSidebarOpen: boolean;
   folderSortMode: VaultSortMode;
-  folderSortMenuOpen: boolean;
-  folderSortMenuRef: RefObject<HTMLDivElement>;
   onCloseMobileSidebar: () => void;
   onChangeFilter: (filter: SidebarFilter) => void;
   onOpenDeleteAllFolders: () => void;
   onOpenCreateFolder: (parent?: Folder) => void;
   onOpenRenameFolder: (folder: Folder) => void;
   onOpenDeleteFolder: (folder: Folder) => void;
-  onToggleFolderSortMenu: () => void;
   onSelectFolderSortMode: (value: VaultSortMode) => void;
 }
 
@@ -137,47 +134,47 @@ export default function VaultSidebar(props: VaultSidebarProps) {
         <Link href="/security/password-health" className="tree-btn">
           <ShieldCheck size={14} className="tree-icon" /> <span className="tree-label">{t('nav_password_security')}</span>
         </Link>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'all' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'all' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'all' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'all' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'all' })}>
           <LayoutGrid size={14} className="tree-icon" /> <span className="tree-label">{t('txt_all_items')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'favorite' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'favorite' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'favorite' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'favorite' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'favorite' })}>
           <Star size={14} className="tree-icon" /> <span className="tree-label">{t('txt_favorites')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'archive' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'archive' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'archive' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'archive' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'archive' })}>
           <Archive size={14} className="tree-icon" /> <span className="tree-label">{t('txt_archive')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'trash' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'trash' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'trash' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'trash' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'trash' })}>
           <Trash2 size={14} className="tree-icon" /> <span className="tree-label">{t('txt_trash')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'duplicates' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'duplicates' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'duplicates' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'duplicates' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'duplicates' })}>
           <Copy size={14} className="tree-icon" /> <span className="tree-label">{t('txt_duplicates')}</span>
         </button>
       </div>
 
       <div className="sidebar-block">
         <div className="sidebar-title">{t('txt_type')}</div>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'login' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'login' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'login' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'login' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'login' })}>
           <Globe size={14} className="tree-icon" /> <span className="tree-label">{t('txt_login')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'card' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'card' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'card' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'card' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'card' })}>
           <CreditCard size={14} className="tree-icon" /> <span className="tree-label">{t('txt_card')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'bank' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'bank' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'bank' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'bank' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'bank' })}>
           <Landmark size={14} className="tree-icon" /> <span className="tree-label">{t('txt_bank_account')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'identity' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'identity' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'identity' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'identity' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'identity' })}>
           <ShieldUser size={14} className="tree-icon" /> <span className="tree-label">{t('txt_identity')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'license' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'license' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'license' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'license' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'license' })}>
           <IdCard size={14} className="tree-icon" /> <span className="tree-label">{t('txt_drivers_license')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'passport' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'passport' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'passport' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'passport' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'passport' })}>
           <BookUser size={14} className="tree-icon" /> <span className="tree-label">{t('txt_passport')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'note' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'note' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'note' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'note' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'note' })}>
           <StickyNote size={14} className="tree-icon" /> <span className="tree-label">{t('txt_note')}</span>
         </button>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'ssh' ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'type', value: 'ssh' })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'ssh' ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'type' && props.sidebarFilter.value === 'ssh' ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'type', value: 'ssh' })}>
           <KeyRound size={14} className="tree-icon" /> <span className="tree-label">{t('txt_ssh_key')}</span>
         </button>
       </div>
@@ -186,32 +183,27 @@ export default function VaultSidebar(props: VaultSidebarProps) {
         <div className="sidebar-title-row">
           <div className="sidebar-title">{t('txt_folders')}</div>
           <div className="folder-title-actions">
-            <div className="sort-menu-wrap" ref={props.folderSortMenuRef}>
-              <button
-                type="button"
-                className={`folder-sort-btn ${props.folderSortMenuOpen ? 'active' : ''}`}
-                title={t('txt_sort')}
-                aria-label={t('txt_sort')}
-                onClick={props.onToggleFolderSortMenu}
-              >
-                <ArrowUpDown size={13} />
-              </button>
-              {props.folderSortMenuOpen && (
-                <div className="sort-menu">
-                  {folderSortOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`sort-menu-item ${props.folderSortMode === option.value ? 'active' : ''}`}
-                      onClick={() => props.onSelectFolderSortMode(option.value)}
-                    >
-                      <span>{option.label}</span>
-                      {props.folderSortMode === option.value ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <MenuButton
+              wrapClassName="sort-menu-wrap"
+              triggerClassName={(open) => `folder-sort-btn ${open ? 'active' : ''}`}
+              triggerTitle={t('txt_sort')}
+              triggerAriaLabel={t('txt_sort')}
+              menuClassName="sort-menu"
+              itemRole="menuitemradio"
+              itemClassName={(item) => `sort-menu-item ${item.active ? 'active' : ''}`}
+              triggerContent={<ArrowUpDown size={13} />}
+              items={folderSortOptions.map((option) => ({
+                key: option.value,
+                active: props.folderSortMode === option.value,
+                onSelect: () => props.onSelectFolderSortMode(option.value),
+                content: (
+                  <>
+                    <span>{option.label}</span>
+                    {props.folderSortMode === option.value ? <Check size={14} /> : <span className="sort-menu-check-placeholder" />}
+                  </>
+                ),
+              }))}
+            />
             <button
               type="button"
               className="folder-delete-btn"
@@ -227,7 +219,7 @@ export default function VaultSidebar(props: VaultSidebarProps) {
             </button>
           </div>
         </div>
-        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'folder' && props.sidebarFilter.folderId === null ? 'active' : ''}`} onClick={() => props.onChangeFilter({ kind: 'folder', folderId: null })}>
+        <button type="button" className={`tree-btn ${props.sidebarFilter.kind === 'folder' && props.sidebarFilter.folderId === null ? 'active' : ''}`} aria-current={props.sidebarFilter.kind === 'folder' && props.sidebarFilter.folderId === null ? 'true' : undefined} onClick={() => props.onChangeFilter({ kind: 'folder', folderId: null })}>
           <FolderX size={14} className="tree-icon" /> <span className="tree-label">{t('txt_no_folder')}</span>
         </button>
         {folderRows.map(({ folder, label, children, depth }) => (
@@ -247,6 +239,7 @@ export default function VaultSidebar(props: VaultSidebarProps) {
             <button
               type="button"
               className={`tree-btn ${props.sidebarFilter.kind === 'folder' && props.sidebarFilter.folderId === folder.id ? 'active' : ''}`}
+              aria-current={props.sidebarFilter.kind === 'folder' && props.sidebarFilter.folderId === folder.id ? 'true' : undefined}
               onClick={() => props.onChangeFilter({ kind: 'folder', folderId: folder.id })}
             >
               <FolderIcon size={14} className="tree-icon" />

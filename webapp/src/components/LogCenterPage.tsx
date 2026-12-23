@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, Database, RefreshCw, Save, Search, Server, Settings2, ShieldAlert, Smartphone, Trash2, UserRound } from 'lucide-preact';
 import LoadingState from '@/components/LoadingState';
+import { useDismissiblePopover } from '@/components/ui/useDismissibleLayer';
 import type { AuditLogFilters } from '@/lib/api/admin';
 import { t } from '@/lib/i18n';
 import type { AuditLogCategory, AuditLogEntry, AuditLogLevel, AuditLogListResult, AuditLogSettings } from '@/lib/types';
@@ -203,6 +204,27 @@ export default function LogCenterPage(props: LogCenterPageProps) {
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const settingsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const desktopSettingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileSettingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const activeSettingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeSettingsPopover = useCallback(() => {
+    setSettingsOpen(false);
+    setClearConfirmOpen(false);
+  }, []);
+
+  const settingsPopoverRefs = useMemo(
+    () => [settingsPopoverRef, desktopSettingsTriggerRef, mobileSettingsTriggerRef],
+    []
+  );
+
+  useDismissiblePopover({
+    open: settingsOpen,
+    onClose: closeSettingsPopover,
+    containerRefs: settingsPopoverRefs,
+    restoreFocusRef: activeSettingsTriggerRef,
+  });
 
   const selectedLog = useMemo(() => logs.find((log) => log.id === selectedId) || logs[0] || null, [logs, selectedId]);
   const selectedMetadata = useMemo(() => selectedLog ? parseMetadata(selectedLog) : {}, [selectedLog]);
@@ -340,12 +362,14 @@ export default function LogCenterPage(props: LogCenterPageProps) {
           {t('txt_back')}
         </button>
         <button
+          ref={mobileSettingsTriggerRef}
           type="button"
           className={`btn btn-secondary log-mobile-settings-trigger ${settingsOpen ? 'active' : ''}`}
           aria-label={t('txt_log_settings')}
           title={t('txt_log_settings')}
           aria-expanded={settingsOpen}
           onClick={() => {
+            activeSettingsTriggerRef.current = mobileSettingsTriggerRef.current;
             setSettingsOpen((open) => !open);
             setClearConfirmOpen(false);
           }}
@@ -392,10 +416,12 @@ export default function LogCenterPage(props: LogCenterPageProps) {
               {t('txt_refresh')}
             </button>
             <button
+              ref={desktopSettingsTriggerRef}
               type="button"
               className={`btn btn-secondary ${settingsOpen ? 'active' : ''}`}
               aria-expanded={settingsOpen}
               onClick={() => {
+                activeSettingsTriggerRef.current = desktopSettingsTriggerRef.current;
                 setSettingsOpen((open) => !open);
                 setClearConfirmOpen(false);
               }}
@@ -407,7 +433,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
         </form>
 
         {settingsOpen && (
-          <div className="log-settings-popover">
+          <div className="log-settings-popover" ref={settingsPopoverRef}>
             <div className="section-head log-settings-popover-head">
               <h3>{t('txt_log_retention_settings')}</h3>
             </div>
@@ -415,6 +441,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
               <button
                 type="button"
                 className={`log-mode-option ${retentionMode === 'days' ? 'active' : ''}`}
+                aria-pressed={retentionMode === 'days'}
                 disabled={settingsLoading || settingsSaving}
                 onClick={() => selectRetentionMode('days')}
               >
@@ -423,6 +450,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
               <button
                 type="button"
                 className={`log-mode-option ${retentionMode === 'entries' ? 'active' : ''}`}
+                aria-pressed={retentionMode === 'entries'}
                 disabled={settingsLoading || settingsSaving}
                 onClick={() => selectRetentionMode('entries')}
               >
@@ -515,6 +543,7 @@ export default function LogCenterPage(props: LogCenterPageProps) {
                   key={log.id}
                   type="button"
                   className={`log-row ${selectedLog?.id === log.id ? 'active' : ''}`}
+                  aria-current={selectedLog?.id === log.id ? 'true' : undefined}
                   onClick={() => selectLog(log.id)}
                 >
                   <span className={`log-row-icon log-category-${logCategory}`}>{iconForCategory(logCategory)}</span>

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useId, useRef } from 'preact/hooks';
+import { useDismissibleTooltip } from '@/components/ui/useDismissibleLayer';
 import { t } from '@/lib/i18n';
 
 interface BackupIncludeAttachmentsFieldProps {
@@ -10,21 +11,9 @@ interface BackupIncludeAttachmentsFieldProps {
 }
 
 export function BackupIncludeAttachmentsField(props: BackupIncludeAttachmentsFieldProps) {
-  const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [open]);
+  const tooltipId = useId();
+  const { open, dismissed, toggle } = useDismissibleTooltip({ wrapRef });
 
   return (
     <div className="backup-option-field">
@@ -38,17 +27,21 @@ export function BackupIncludeAttachmentsField(props: BackupIncludeAttachmentsFie
         {props.showLabel !== false ? <span>{t('txt_backup_include_attachments')}</span> : null}
       </label>
       {props.showHelp !== false ? (
-        <div ref={wrapRef} className={`backup-help-wrap ${open ? 'open' : ''}`}>
+        <div
+          ref={wrapRef}
+          className={`backup-help-wrap ${open ? 'open' : ''} ${dismissed ? 'dismissed' : ''}`}
+        >
           <button
             type="button"
             className="backup-help-trigger"
             aria-label={t('txt_backup_include_attachments_help_button')}
             aria-expanded={open ? 'true' : 'false'}
-            onClick={() => setOpen((current) => !current)}
+            aria-describedby={dismissed ? undefined : tooltipId}
+            onClick={toggle}
           >
             ?
           </button>
-          <div className="backup-help-bubble" role="tooltip">
+          <div id={tooltipId} className="backup-help-bubble" role="tooltip">
             {t('txt_backup_include_attachments_help')}
           </div>
         </div>
