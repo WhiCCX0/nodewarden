@@ -1,9 +1,8 @@
 import type { RefObject } from 'preact';
-import { createPortal } from 'preact/compat';
 import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ModalDialog from '@/components/ModalDialog';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -145,7 +144,6 @@ export default function VaultEditor(props: VaultEditorProps) {
   const [totpQrOpen, setTotpQrOpen] = useState(false);
   const [totpQrStatus, setTotpQrStatus] = useState('');
   const [totpQrBusy, setTotpQrBusy] = useState(false);
-  useDialogLifecycle(totpQrOpen, () => setTotpQrOpen(false));
 
   const stopTotpQrScanner = () => {
     if (totpQrFrameRef.current != null) {
@@ -807,11 +805,16 @@ export default function VaultEditor(props: VaultEditorProps) {
         )}
       </div>
       {props.localError && <div className="local-error">{props.localError}</div>}
-      {totpQrOpen && typeof document !== 'undefined' ? createPortal((
-        <div className="dialog-mask totp-scan-mask open" onClick={(event) => event.target === event.currentTarget && setTotpQrOpen(false)}>
-          <section className="dialog-card totp-scan-dialog open" role="dialog" aria-modal="true" aria-label={t('txt_scan_totp_qr')}>
+      <ModalDialog
+        open={totpQrOpen}
+        onClose={() => setTotpQrOpen(false)}
+        maskClassName="totp-scan-mask open"
+        cardClassName="totp-scan-dialog open"
+      >
+        {({ titleId }) => (
+          <>
             <div className="totp-scan-head">
-              <h3 className="dialog-title">{t('txt_scan_totp_qr')}</h3>
+              <h3 id={titleId} className="dialog-title">{t('txt_scan_totp_qr')}</h3>
               <button
                 type="button"
                 className="totp-scan-close"
@@ -819,7 +822,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                 title={t('txt_close')}
                 aria-label={t('txt_close')}
               >
-                <X size={20} className="btn-icon" />
+                <X size={20} className="btn-icon" aria-hidden="true" />
               </button>
             </div>
             <div className="totp-scan-frame">
@@ -830,11 +833,11 @@ export default function VaultEditor(props: VaultEditorProps) {
               <div className="dialog-message totp-scan-status">{totpQrStatus || t('txt_totp_qr_point_camera')}</div>
               <div className="actions totp-scan-actions">
                 <button type="button" className="btn btn-secondary dialog-btn" disabled={totpQrBusy} onClick={() => totpQrFileRef.current?.click()}>
-                  <Upload size={14} className="btn-icon" />
+                  <Upload size={14} className="btn-icon" aria-hidden="true" />
                   {t('txt_totp_qr_choose_image')}
                 </button>
                 <button type="button" className="btn btn-primary dialog-btn" onClick={() => setTotpQrOpen(false)}>
-                  <X size={14} className="btn-icon" />
+                  <X size={14} className="btn-icon" aria-hidden="true" />
                   {t('txt_close')}
                 </button>
               </div>
@@ -850,9 +853,9 @@ export default function VaultEditor(props: VaultEditorProps) {
                 input.value = '';
               }}
             />
-          </section>
-        </div>
-      ), document.body) : null}
+          </>
+        )}
+      </ModalDialog>
     </>
   );
 }

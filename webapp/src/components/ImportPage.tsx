@@ -1,10 +1,10 @@
-﻿import { useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { argon2idAsync } from '@noble/hashes/argon2.js';
-import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure as configureZipJs } from '@zip.js/zip.js';
 import { Download, FileUp } from 'lucide-preact';
-import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import ModalDialog from '@/components/ModalDialog';
 import type { CiphersImportPayload } from '@/lib/api/vault';
 import {
   type EncryptedJsonMode,
@@ -443,7 +443,6 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
   const [exportAuthPassword, setExportAuthPassword] = useState('');
   const [importSummary, setImportSummary] = useState<ImportResultSummary | null>(null);
 
-  useDialogLifecycle(!!importSummary, importSummary ? () => setImportSummary(null) : null);
   const commonSourceSet = new Set<ImportSourceId>(COMMON_IMPORT_SOURCE_IDS);
   const commonSources = IMPORT_SOURCES.filter((item) => commonSourceSet.has(item.id as ImportSourceId));
   const otherSources = IMPORT_SOURCES.filter((item) => !commonSourceSet.has(item.id as ImportSourceId));
@@ -945,15 +944,13 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
         </label>
       </ConfirmDialog>
 
-      {importSummary && typeof document !== 'undefined' ? createPortal((
-        <div
-          className="dialog-mask"
-          onClick={(event) => {
-            if (event.target !== event.currentTarget) return;
-            setImportSummary(null);
-          }}
-        >
-          <section className="dialog-card import-summary-dialog" role="dialog" aria-modal="true" aria-label={t('txt_import_success')}>
+      <ModalDialog
+        open={!!importSummary}
+        onClose={() => setImportSummary(null)}
+        cardClassName="import-summary-dialog"
+      >
+        {({ titleId }) => importSummary && (
+          <>
             <button
               type="button"
               className="import-summary-close"
@@ -962,7 +959,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
             >
               X
             </button>
-            <h3 className="dialog-title">{t('txt_import_success')}</h3>
+            <h3 id={titleId} className="dialog-title">{t('txt_import_success')}</h3>
             <div className="dialog-message">{t('txt_import_success_number_of_items', { count: importSummary.totalItems })}</div>
             {importSummary.attachmentCount > 0 && (
               <div className="dialog-message">
@@ -1012,9 +1009,9 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
             <button type="button" className="btn btn-primary dialog-btn" onClick={() => setImportSummary(null)}>
               {t('txt_confirm')}
             </button>
-          </section>
-        </div>
-      ), document.body) : null}
+          </>
+        )}
+      </ModalDialog>
     </div>
   );
 }
