@@ -1466,5 +1466,6 @@ Object.assign(it, {
 Object.assign(it, { "txt_password_security_last_checked": "Ultimo controllo: {value}" });
 Object.assign(it, { "txt_no_password_risks_in_filter": "Nessun rischio password in questa categoria" });
 Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(it, {"txt_skip_to_main_content":"Vai al contenuto principale","txt_primary_navigation":"Navigazione principale","txt_vault_filters":"Filtri della cassaforte","txt_send_filters":"Filtri Send"});
 
 export default it;

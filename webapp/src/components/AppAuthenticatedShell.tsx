@@ -85,7 +85,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
 
   function renderSideLink(href: string, active: boolean, icon: ComponentChildren, label: string) {
     return (
-      <Link href={href} className={`side-link ${active ? 'active' : ''}`}>
+      <Link href={href} className={`side-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
         {icon}
         <span>{label}</span>
       </Link>
@@ -94,7 +94,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
 
   function renderSubLink(href: string, active: boolean, label: string) {
     return (
-      <Link href={href} className={`side-sub-link ${active ? 'active' : ''}`}>
+      <Link href={href} className={`side-sub-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
         <span>{label}</span>
       </Link>
     );
@@ -107,19 +107,21 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
     children: ComponentChildren
   ) {
     const open = expandedGroups[group];
+    const subnavId = `side-subnav-${group}`;
     return (
       <div className={`side-nav-group ${open ? 'open' : ''}`}>
         <button
           type="button"
           className="side-group-trigger"
           aria-expanded={open}
+          aria-controls={subnavId}
           onClick={() => toggleGroup(group)}
         >
           {icon}
           <span>{title}</span>
           <ChevronDown size={15} className="side-group-chevron" />
         </button>
-        <div className={`side-subnav ${open ? 'open' : ''}`}>
+        <div id={subnavId} className={`side-subnav ${open ? 'open' : ''}`} inert={!open}>
           <div className="side-subnav-inner">
             {children}
           </div>
@@ -170,11 +172,21 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
   return (
     <div className="app-page">
       <div className="app-shell">
+        <a
+          href="#main-content"
+          className="skip-link"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('main-content')?.focus();
+          }}
+        >
+          {t('txt_skip_to_main_content')}
+        </a>
         <header className="topbar">
           <div className="brand">
             <img src="/nodewarden-logo.svg" alt="NodeWarden logo" className="brand-logo" />
             <span className="brand-wordmark" role="img" aria-label="NodeWarden" />
-            <span className="mobile-page-title">{props.currentPageTitle}</span>
+            <span className="mobile-page-title" aria-hidden="true">{props.currentPageTitle}</span>
           </div>
           <div className="topbar-actions">
             <NetworkStatusBadge />
@@ -210,12 +222,13 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
         </header>
 
         <div className="app-main">
-          <aside className="app-side">
+          <nav className="app-side" aria-label={t('txt_primary_navigation')}>
             <div className="side-nav-main">
               {groupedNav}
             </div>
-          </aside>
+          </nav>
           <main className="content">
+            <h1 className="sr-only" id="main-content" tabIndex={-1}>{props.currentPageTitle}</h1>
             <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''}`}>
               <AppMainRoutes {...props.mainRoutesProps} />
             </div>
@@ -223,23 +236,23 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
         </div>
 
         <nav className="mobile-tabbar" aria-label={t('txt_menu')}>
-          <Link href="/vault" className={`mobile-tab ${props.mobilePrimaryRoute === '/vault' ? 'active' : ''}`}>
+          <Link href="/vault" className={`mobile-tab ${props.mobilePrimaryRoute === '/vault' ? 'active' : ''}`} aria-current={props.mobilePrimaryRoute === '/vault' ? 'page' : undefined}>
             <KeyRound size={18} />
             <span>{t('nav_my_vault')}</span>
           </Link>
-          <Link href="/vault/totp" className={`mobile-tab ${props.mobilePrimaryRoute === '/vault/totp' ? 'active' : ''}`}>
+          <Link href="/vault/totp" className={`mobile-tab ${props.mobilePrimaryRoute === '/vault/totp' ? 'active' : ''}`} aria-current={props.mobilePrimaryRoute === '/vault/totp' ? 'page' : undefined}>
             <Clock3 size={18} />
             <span>{t('txt_verification_code')}</span>
           </Link>
-          <Link href="/generator" className={`mobile-tab ${props.mobilePrimaryRoute === '/generator' ? 'active' : ''}`}>
+          <Link href="/generator" className={`mobile-tab ${props.mobilePrimaryRoute === '/generator' ? 'active' : ''}`} aria-current={props.mobilePrimaryRoute === '/generator' ? 'page' : undefined}>
             <Sparkles size={18} />
             <span>{t('nav_generator')}</span>
           </Link>
-          <Link href="/sends" className={`mobile-tab ${props.mobilePrimaryRoute === '/sends' ? 'active' : ''}`}>
+          <Link href="/sends" className={`mobile-tab ${props.mobilePrimaryRoute === '/sends' ? 'active' : ''}`} aria-current={props.mobilePrimaryRoute === '/sends' ? 'page' : undefined}>
             <SendIcon size={18} />
             <span>{t('nav_sends')}</span>
           </Link>
-          <Link href="/settings" className={`mobile-tab ${props.mobilePrimaryRoute === '/settings' ? 'active' : ''}`}>
+          <Link href="/settings" className={`mobile-tab ${props.mobilePrimaryRoute === '/settings' ? 'active' : ''}`} aria-current={props.mobilePrimaryRoute === '/settings' ? 'page' : undefined}>
             <SettingsIcon size={18} />
             <span>{t('txt_settings')}</span>
           </Link>

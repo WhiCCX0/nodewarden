@@ -76,7 +76,7 @@ function PasswordField(props: {
           autoComplete={props.autoComplete}
           placeholder={props.placeholder}
         />
-        <button type="button" className="eye-btn" onClick={() => setShow((v) => !v)}>
+        <button type="button" className="eye-btn" aria-label={`${t(show ? 'txt_hide' : 'txt_reveal')} ${t('txt_password')}`} onClick={() => setShow((v) => !v)}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>

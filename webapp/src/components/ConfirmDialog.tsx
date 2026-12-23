@@ -1,5 +1,5 @@
 import { createPortal } from 'preact/compat';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { TriangleAlert, X } from 'lucide-preact';
 import { t } from '@/lib/i18n';
@@ -60,6 +60,48 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
     if (element.hasAttribute('disabled') || element.getAttribute('aria-hidden') === 'true') return false;
     return !!(element.offsetWidth || element.offsetHeight || element.getClientRects().length);
   });
+}
+
+export function useMobileSidebarFocus(open: boolean, onClose: () => void) {
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const trigger = document.querySelector<HTMLElement>('.mobile-sidebar-toggle');
+    const firstButton = panel.querySelector<HTMLElement>('.mobile-sidebar-close');
+    firstButton?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => {
+      if (!panel.contains(document.activeElement)) firstButton?.focus({ preventScroll: true });
+    });
+
+    function handleKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || !panel) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+      } else if (event.key === 'Tab') {
+        const stops = getFocusableElements(panel);
+        const first = stops[0];
+        const last = stops[stops.length - 1];
+        if (document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }
+    }
+
+    panel.addEventListener('keydown', handleKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      panel.removeEventListener('keydown', handleKey);
+      if (panel.contains(document.activeElement) || document.activeElement === document.body) {
+        trigger?.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
+  return panelRef;
 }
 
 export function useDialogLifecycle(active: boolean, onCancel?: (() => void) | null) {

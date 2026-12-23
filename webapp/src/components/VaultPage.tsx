@@ -219,7 +219,10 @@ export default function VaultPage(props: VaultPageProps) {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCreateMenuOpen(false);
+      if (createMenuOpen && event.key === 'Escape') {
+        setCreateMenuOpen(false);
+        createMenuRef.current?.querySelector('button')?.focus();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -238,7 +241,10 @@ export default function VaultPage(props: VaultPageProps) {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSortMenuOpen(false);
+      if (sortMenuOpen && event.key === 'Escape') {
+        setSortMenuOpen(false);
+        sortMenuRef.current?.querySelector('button')?.focus();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -257,7 +263,10 @@ export default function VaultPage(props: VaultPageProps) {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFolderSortMenuOpen(false);
+      if (folderSortMenuOpen && event.key === 'Escape') {
+        setFolderSortMenuOpen(false);
+        folderSortMenuRef.current?.querySelector('button')?.focus();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);

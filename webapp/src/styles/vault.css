@@ -48,6 +48,8 @@
 
 .folder-add-btn {
   @apply inline-flex cursor-pointer items-center justify-center border-0 bg-transparent p-0 leading-none text-slate-700;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .folder-add-btn:hover {
@@ -55,7 +57,7 @@
 }
 
 .search-input {
-  @apply h-12 w-full rounded-xl border px-3.5 py-2.5 text-base text-ink outline-hidden transition;
+  @apply h-12 w-full rounded-xl border px-3.5 py-2.5 text-base text-ink transition;
   background: var(--panel);
   border-color: rgba(74, 103, 150, 0.34);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
@@ -68,7 +70,6 @@
 .search-input:focus {
   border-color: rgba(43, 102, 217, 0.6);
   background-color: #fbfdff;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .search-input-wrap .search-input {
@@ -76,7 +77,9 @@
 }
 
 .search-clear-btn {
-  @apply absolute inset-e-[9px] top-1/2 inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-full border-0;
+  @apply absolute inset-e-[9px] top-1/2 inline-flex cursor-pointer items-center justify-center rounded-full border-0 p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
   background: rgba(148, 163, 184, 0.18);
   color: var(--muted);
@@ -88,11 +91,6 @@
   background: rgba(59, 130, 246, 0.18);
   color: var(--brand);
   transform: translateY(-50%) scale(1.04);
-}
-
-.search-clear-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 .tree-btn {
@@ -135,7 +133,9 @@
 
 .folder-toggle-btn,
 .folder-toggle-spacer {
-  @apply inline-flex h-6 w-4 shrink-0 items-center justify-center;
+  @apply inline-flex shrink-0 items-center justify-center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .folder-toggle-btn {
@@ -148,10 +148,13 @@
   color: var(--primary-strong);
 }
 
-.folder-delete-btn {
-  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+.folder-delete-btn,
+.folder-edit-btn {
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     background-color var(--dur-fast) var(--ease-smooth),
@@ -170,9 +173,11 @@
 }
 
 .folder-sort-btn {
-  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: none;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     background-color var(--dur-fast) var(--ease-smooth),
@@ -315,11 +320,6 @@ select.input.duplicate-mode-toolbar-select {
   border-color: rgba(43, 102, 217, 0.46);
   background: #f8fbff;
   color: var(--primary-strong);
-}
-
-.mobile-vault-filter-trigger:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.86);
 }
 
 .mobile-vault-filter-trigger-icon,
@@ -465,6 +465,11 @@ select.input.duplicate-mode-toolbar-select {
   overflow-anchor: none;
 }
 
+.list-item:focus-visible,
+.list-item .row-main:focus-visible {
+  outline-offset: -2px;
+}
+
 .list-item.duplicate-group-item {
   background: hsl(var(--duplicate-group-hue) 84% 94%);
   border-color: hsl(var(--duplicate-group-hue) 42% 78%);
@@ -577,7 +582,9 @@ select.input.duplicate-mode-toolbar-select {
 }
 
 .row-check {
-  @apply relative z-[2] h-4 w-4 cursor-pointer;
+  @apply relative z-[2] m-0 cursor-pointer;
+  width: 16px;
+  height: 16px;
 }
 
 .row-main {
@@ -725,7 +732,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .list-icon-fallback {
   @apply grid place-items-center;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     opacity var(--dur-fast) var(--ease-smooth),
@@ -797,7 +804,6 @@ select.input.duplicate-mode-toolbar-select {
 .list-item:hover .list-sub,
 .list-item.active .list-sub {
   transform: translateX(1px);
-  opacity: 0.92;
 }
 
 .detail-col {
@@ -874,7 +880,7 @@ select.input.duplicate-mode-toolbar-select {
 }
 
 .kv-line > span {
-  color: #64748b;
+  color: var(--muted);
 }
 
 .kv-row {
@@ -946,7 +952,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .kv-label {
   @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .kv-main {
@@ -1088,7 +1094,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .detail-folder-line {
   @apply mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold;
-  color: #667085;
+  color: var(--muted);
 }
 
 .detail-folder-line span {
@@ -1146,7 +1152,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .totp-code-username {
   @apply mt-0.5 text-[13px];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .totp-copy-btn {
@@ -1200,7 +1206,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .attachment-text span {
   @apply text-xs;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .attachment-row.is-removed {
@@ -1213,7 +1219,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .attachment-queue-title {
   @apply px-0 pb-0.5 pt-2 text-xs font-bold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .boolean-text {
@@ -1232,7 +1238,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .custom-field-label {
   @apply block overflow-hidden text-ellipsis whitespace-nowrap text-xs font-bold leading-[1.2];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .custom-field-body {
@@ -1279,7 +1285,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .empty {
   @apply grid min-h-[120px] place-items-center;
-  color: #667085;
+  color: var(--muted);
 }
 
 .vault-error-state {

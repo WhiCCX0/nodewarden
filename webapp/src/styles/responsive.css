@@ -56,10 +56,6 @@
   .standalone-title-row {
     padding-inline: 68px;
   }
-
-  .standalone-footer {
-    @apply text-xs leading-[1.4];
-  }
 }
 
 @media (max-width: 1180px) {
@@ -224,7 +220,7 @@
 
   .mobile-tab {
     @apply grid justify-items-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-bold no-underline;
-    color: #64748b;
+    color: var(--muted);
     transition:
       transform 180ms var(--ease-spring),
       background-color var(--dur-fast) var(--ease-smooth),
@@ -280,6 +276,7 @@
 
   .mobile-sidebar-sheet.open {
     @apply opacity-100;
+    transition-property: opacity, transform;
     visibility: visible;
     pointer-events: auto;
     transform: translate3d(0, 0, 0) scale(1);
@@ -343,6 +340,8 @@
 
   .mobile-sidebar-sheet .folder-delete-btn {
     @apply h-[42px] w-7 rounded-lg;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
   }
 
   .list-col {
@@ -488,10 +487,6 @@
 
   .list-item {
     @apply rounded-[14px] py-2 px-3;
-  }
-
-  .row-check {
-    @apply h-[18px] w-[18px];
   }
 
   .vault-grid.mobile-panel-detail .sidebar,
@@ -930,7 +925,7 @@
     display: block;
     content: attr(data-label);
     margin-bottom: 4px;
-    color: #64748b;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
   }
@@ -1368,11 +1363,7 @@
 
   .backup-option-label {
     font-size: 14px;
-  }
-
-  .backup-option-label input[type='checkbox'] {
-    width: 19px;
-    height: 19px;
+    min-height: var(--target-min);
   }
 
   .backup-browser-path,

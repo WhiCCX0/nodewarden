@@ -4,6 +4,7 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { useMobileSidebarFocus } from '@/components/ConfirmDialog';
 
 interface SendsPageProps {
   sends: Send[];
@@ -89,6 +90,7 @@ export default function SendsPage(props: SendsPageProps) {
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const sidebarRef = useMobileSidebarFocus(isMobileLayout && mobileSidebarOpen, () => setMobileSidebarOpen(false));
   const mobileSidebarToggleKeyRef = useRef(props.mobileSidebarToggleKey);
   const [autoCopyLink, setAutoCopyLink] = useState<boolean>(() => {
     try {
@@ -258,7 +260,12 @@ export default function SendsPage(props: SendsPageProps) {
           }}
         />
       )}
-      <aside className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}>
+      <aside
+        className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}
+        ref={sidebarRef}
+        inert={isMobileLayout && !mobileSidebarOpen}
+        aria-label={t('txt_send_filters')}
+      >
         {isMobileLayout && (
           <div className="mobile-sidebar-head">
             <div className="mobile-sidebar-title">{t('txt_all_sends')}</div>
@@ -291,6 +298,7 @@ export default function SendsPage(props: SendsPageProps) {
         <div className="list-head">
           <input
             className="search-input"
+            aria-label={t('txt_search_sends')}
             placeholder={t('txt_search_sends')}
             value={search}
             onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
@@ -348,7 +356,7 @@ export default function SendsPage(props: SendsPageProps) {
               className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id ? 'active' : ''}`}
               onClick={(event) => {
                 const target = event.target as HTMLElement;
-                if (target.closest('.row-check')) return;
+                if (target.closest('.row-check, .checkbox-hit-target')) return;
                 setSelectedId(send.id);
                 setIsEditing(false);
                 setIsCreating(false);
@@ -357,18 +365,21 @@ export default function SendsPage(props: SendsPageProps) {
                 setMobileSidebarOpen(false);
               }}
             >
-              <input
-                type="checkbox"
-                className="row-check"
-                checked={!!selectedMap[send.id]}
-                onClick={(event) => event.stopPropagation()}
-                onInput={(e) =>
-                  setSelectedMap((prev) => ({
-                    ...prev,
-                    [send.id]: (e.currentTarget as HTMLInputElement).checked,
-                  }))
-                }
-              />
+              <label className="checkbox-hit-target" onClick={(event) => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  className="row-check"
+                  aria-label={t('txt_select_device_name', { name: send.decName || t('txt_no_name') })}
+                  checked={!!selectedMap[send.id]}
+                  onClick={(event) => event.stopPropagation()}
+                  onInput={(e) =>
+                    setSelectedMap((prev) => ({
+                      ...prev,
+                      [send.id]: (e.currentTarget as HTMLInputElement).checked,
+                    }))
+                  }
+                />
+              </label>
               <button
                 type="button"
                 className="row-main"
@@ -493,7 +504,7 @@ export default function SendsPage(props: SendsPageProps) {
                 ) : (
                   <div className="password-wrap">
                     <input className="input" type={showPassword ? 'text' : 'password'} value={draft.password} onInput={(e) => setDraft({ ...draft, password: (e.currentTarget as HTMLInputElement).value })} />
-                    <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)}>
+                    <button type="button" className="password-toggle" aria-label={`${t(showPassword ? 'txt_hide' : 'txt_reveal')} ${t('txt_password')}`} onClick={() => setShowPassword((v) => !v)}>
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>

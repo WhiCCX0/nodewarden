@@ -53,7 +53,7 @@
 .backup-destination-item.active,
 .backup-interval-preset.active,
 .mobile-settings-link.active {
-  background: color-mix(in srgb, var(--primary) 12%, var(--panel));
+  background: var(--surface-active);
   border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
   color: var(--primary-strong);
 }
@@ -68,8 +68,8 @@
 
 .dialog-warning-badge {
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
-  color: var(--danger);
+  background: var(--danger-surface);
+  color: var(--danger-text);
 }
 
 .dialog-warning-kicker {
@@ -147,9 +147,9 @@
 }
 
 :root[data-theme='dark'] .btn-danger {
-  background: var(--panel);
+  background: var(--danger-surface);
   border-color: color-mix(in srgb, var(--danger) 36%, var(--line));
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 :root[data-theme='dark'] .list-item:hover,
@@ -360,7 +360,7 @@ h4 {
 .backup-interval-preset.active,
 .mobile-settings-link.active,
 .nav-layout-option.active {
-  background: color-mix(in srgb, var(--primary) 10%, var(--panel));
+  background: var(--surface-active);
   border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
   color: var(--primary-strong);
   box-shadow: none;
@@ -519,7 +519,6 @@ h4 {
 .search-input:focus {
   border-color: color-mix(in srgb, var(--primary) 58%, var(--line));
   background: var(--panel);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
 .btn {
@@ -568,13 +567,13 @@ h4 {
 }
 
 .btn-danger {
-  background: color-mix(in srgb, var(--danger) 5%, var(--panel));
+  background: var(--danger-surface);
   border-color: color-mix(in srgb, var(--danger) 24%, var(--line));
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 10%, var(--panel));
+  background: var(--danger-surface-hover);
   border-color: color-mix(in srgb, var(--danger) 38%, var(--line));
 }
 
@@ -781,8 +780,8 @@ h4 {
 
 .status-ok,
 .device-status-pill.online {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 11%, var(--panel));
+  color: var(--success-text);
+  background: var(--success-surface);
 }
 
 .local-error,

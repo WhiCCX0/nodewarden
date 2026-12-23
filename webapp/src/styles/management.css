@@ -67,7 +67,7 @@
 
 .backup-recommendations-summary small {
   @apply text-xs font-semibold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-recommendations-summary-icon {
@@ -92,6 +92,8 @@
 
 .backup-option-label {
   @apply m-0 inline-flex cursor-pointer items-center gap-2 text-[15px] font-bold;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   color: #0f172a;
 }
 
@@ -104,7 +106,9 @@
 }
 
 .backup-help-trigger {
-  @apply inline-flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-[13px] font-extrabold leading-none;
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-[13px] font-extrabold leading-none;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: 1px solid #bfd1f3;
   background: #eef4ff;
   color: var(--primary-hover);
@@ -114,7 +118,10 @@
 .backup-help-trigger:focus-visible {
   border-color: #7ea4ef;
   background: #e1ecff;
-  outline: none;
+}
+
+.backup-help-trigger:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
 }
 
 .backup-help-bubble {
@@ -276,7 +283,7 @@
 
 .backup-destination-meta {
   @apply text-[13px] leading-[1.4];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-destination-addbar {
@@ -317,7 +324,9 @@
 }
 
 .backup-interval-preset {
-  @apply h-[22px] cursor-pointer rounded-full text-xs font-bold;
+  @apply inline-flex cursor-pointer items-center justify-center rounded-full text-xs font-bold;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: 1px solid #cdd7e6;
   background: #f8fafc;
   color: #475569;
@@ -353,7 +362,7 @@
 .backup-inline-suffix {
   @apply pointer-events-none absolute inset-e-3 top-1/2 text-[13px] font-bold;
   transform: translateY(-50%);
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-schedule-attachments-row {
@@ -401,7 +410,7 @@
 .backup-browser-head {
   @apply grid items-center gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em];
   border-bottom: 1px solid var(--line);
-  color: #64748b;
+  color: var(--muted);
   background: #f8fafc;
 }
 
@@ -417,7 +426,7 @@
 
 .backup-browser-page-indicator {
   @apply min-w-12 text-center text-[13px] font-bold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-row + .backup-browser-row {
@@ -432,7 +441,9 @@
 .backup-browser-entry {
   @apply inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-start;
   color: #0f172a;
-  min-width: 0;
+  max-width: 100%;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .backup-browser-entry.file {
@@ -446,7 +457,7 @@
 
 .backup-browser-meta {
   @apply block text-end text-[13px];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-size {
@@ -496,7 +507,7 @@
 .backup-browser-empty {
   @apply rounded-xl px-3.5 py-[18px] text-center;
   border: 1px dashed var(--line);
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-refresh-prompt {
@@ -505,7 +516,7 @@
 
 .backup-inline-note {
   @apply m-0 mb-3 leading-[1.5];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .import-export-panel h3 {
@@ -924,7 +935,7 @@
 
 .input-leading-icon {
   @apply pointer-events-none absolute inset-s-3 top-1/2 -translate-y-1/2;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-search-input {
@@ -1135,7 +1146,7 @@
 
 .log-row-main small {
   @apply text-xs;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-level-pill {
@@ -1187,7 +1198,7 @@
 .log-detail-meta span,
 .log-detail-json dt {
   @apply text-xs font-bold uppercase;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-detail-meta strong,
@@ -1796,7 +1807,7 @@
 .restore-progress-kicker {
   @apply text-xs font-semibold;
   letter-spacing: 0.02em;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-title {
@@ -1842,7 +1853,7 @@
 
 .restore-progress-current p {
   @apply m-0 mt-1 text-[13px] leading-[1.45];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-list {
@@ -1851,7 +1862,7 @@
 
 .restore-progress-item {
   @apply flex min-h-[30px] items-center gap-2 text-[13px] font-medium;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-item.active {
@@ -1903,7 +1914,7 @@
 }
 
 .table th {
-  color: #667085;
+  color: var(--muted);
 }
 
 .authorized-devices-table {

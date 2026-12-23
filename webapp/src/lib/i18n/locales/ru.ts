@@ -1466,5 +1466,6 @@ Object.assign(ru, {
 Object.assign(ru, { "txt_password_security_last_checked": "Последняя проверка: {value}" });
 Object.assign(ru, { "txt_no_password_risks_in_filter": "В этой категории нет рисков для паролей" });
 Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(ru, {"txt_skip_to_main_content":"Перейти к основному содержимому","txt_primary_navigation":"Основная навигация","txt_vault_filters":"Фильтры хранилища","txt_send_filters":"Фильтры Send"});
 
 export default ru;

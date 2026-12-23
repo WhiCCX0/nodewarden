@@ -124,17 +124,20 @@ const CipherListItem = memo(function CipherListItem(props: CipherListItemProps) 
       style={duplicateGroupHue === null ? undefined : { '--duplicate-group-hue': `${duplicateGroupHue}deg` }}
       onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('.row-check')) return;
+        if (target.closest('.row-check, .checkbox-hit-target')) return;
         props.onSelectCipher(props.cipher.id);
       }}
     >
-      <input
-        type="checkbox"
-        className="row-check"
-        checked={props.checked}
-        onClick={(event) => event.stopPropagation()}
-        onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
-      />
+      <label className="checkbox-hit-target" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          className="row-check"
+          aria-label={t('txt_select_device_name', { name: props.cipher.decName || t('txt_no_name') })}
+          checked={props.checked}
+          onClick={(event) => event.stopPropagation()}
+          onInput={(e) => props.onToggleSelected(props.cipher.id, (e.currentTarget as HTMLInputElement).checked)}
+        />
+      </label>
       <button type="button" className="row-main" onClick={() => props.onSelectCipher(props.cipher.id)}>
         <div className={`list-icon-wrap ${Number(props.cipher.type || 1) === 3 ? 'card-list-icon-wrap' : ''}`}>
           <VaultListIcon cipher={props.cipher} />
@@ -263,6 +266,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
         className={`btn btn-primary small ${props.isMobileLayout ? 'mobile-fab-trigger' : 'desktop-create-trigger'}`}
         aria-label={t('txt_add')}
         title={t('txt_add')}
+        aria-expanded={props.createMenuOpen}
         onClick={props.onToggleCreateMenu}
       >
         <Plus size={14} className="btn-icon" />
@@ -333,6 +337,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                 <div className="search-input-wrap">
                   <input
                     className="search-input"
+                    aria-label={t('txt_search_your_secure_vault')}
                     placeholder={t('txt_search_items_count', { count: props.totalCipherCount })}
                     value={props.searchInput}
                     onInput={(e) => props.onSearchInput((e.currentTarget as HTMLInputElement).value)}
@@ -368,6 +373,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                   className={`btn btn-secondary small sort-trigger sort-trigger-labeled ${props.sortMenuOpen ? 'active' : ''}`}
                   aria-label={t('txt_sort')}
                   title={t('txt_sort')}
+                  aria-expanded={props.sortMenuOpen}
                   onClick={props.onToggleSortMenu}
                 >
                   <ArrowUpDown size={14} className="btn-icon" /> <span>{t('txt_sort')}</span>
@@ -379,6 +385,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                         key={option.value}
                         type="button"
                         className={`sort-menu-item ${props.sortMode === option.value ? 'active' : ''}`}
+                        aria-pressed={props.sortMode === option.value}
                         onClick={() => props.onSelectSortMode(option.value)}
                       >
                         <span>{option.label}</span>

@@ -28,6 +28,7 @@ import {
 import { Link } from 'wouter';
 import type { Folder } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { useMobileSidebarFocus } from '@/components/ConfirmDialog';
 import { buildFolderTree, flattenFolderTree } from '@/lib/folder-tree';
 import { getFolderSortOptions, type SidebarFilter, type VaultSortMode } from '@/components/vault/vault-page-helpers';
 
@@ -51,6 +52,7 @@ interface VaultSidebarProps {
 }
 
 export default function VaultSidebar(props: VaultSidebarProps) {
+  const sidebarRef = useMobileSidebarFocus(props.isMobileLayout && props.mobileSidebarOpen, props.onCloseMobileSidebar);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const folderSortOptions = getFolderSortOptions();
   const nameCollator = useMemo(
@@ -124,7 +126,12 @@ export default function VaultSidebar(props: VaultSidebarProps) {
   }
 
   return (
-    <aside className={`sidebar ${props.isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${props.isMobileLayout && props.mobileSidebarOpen ? 'open' : ''}`}>
+    <aside
+      className={`sidebar ${props.isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${props.isMobileLayout && props.mobileSidebarOpen ? 'open' : ''}`}
+      ref={sidebarRef}
+      inert={props.isMobileLayout && !props.mobileSidebarOpen}
+      aria-label={t('txt_vault_filters')}
+    >
       {props.isMobileLayout && (
         <div className="mobile-sidebar-head">
           <div className="mobile-sidebar-title">{t('txt_folders')}</div>
@@ -191,6 +198,7 @@ export default function VaultSidebar(props: VaultSidebarProps) {
                 type="button"
                 className={`folder-sort-btn ${props.folderSortMenuOpen ? 'active' : ''}`}
                 title={t('txt_sort')}
+                aria-expanded={props.folderSortMenuOpen}
                 aria-label={t('txt_sort')}
                 onClick={props.onToggleFolderSortMenu}
               >

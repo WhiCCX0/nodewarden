@@ -8,6 +8,37 @@
   background: var(--bg-accent);
 }
 
+.skip-link {
+  position: fixed;
+  inset-block-start: -999px;
+  inset-inline-start: 12px;
+  z-index: 120;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  inset-block-start: 12px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid var(--primary);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+
 .topbar {
   @apply flex h-[58px] items-center justify-between border-b px-[18px] text-slate-900 transition;
   border-color: var(--line-soft);
@@ -140,8 +171,9 @@
   border-color: #35527a;
 }
 
-.theme-switch-input:focus + .theme-switch-slider {
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+.theme-switch-input:focus-visible + .theme-switch-slider {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .theme-switch-input:checked + .theme-switch-slider::before {
@@ -260,17 +292,25 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(-4px);
   transition:
     grid-template-rows 220ms var(--ease-smooth),
     opacity 170ms var(--ease-smooth),
-    transform 220ms var(--ease-out-soft);
+    transform 220ms var(--ease-out-soft),
+    visibility 0s linear 220ms;
 }
 
 .side-subnav.open {
   grid-template-rows: 1fr;
   opacity: 1;
+  visibility: visible;
   transform: translateY(0);
+  transition:
+    grid-template-rows 220ms var(--ease-smooth),
+    opacity 170ms var(--ease-smooth),
+    transform 220ms var(--ease-out-soft),
+    visibility 0s linear 0s;
 }
 
 .side-subnav-inner {
@@ -285,6 +325,10 @@
   line-height: var(--leading-snug);
   letter-spacing: var(--tracking-normal);
   color: var(--muted);
+}
+
+.side-sub-link:focus-visible {
+  outline-offset: -2px;
 }
 
 .side-sub-link:hover {
