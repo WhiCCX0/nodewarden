@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { AlertTriangle, ArrowLeft, Eye, EyeOff, KeyRound, LogIn, LogOut, Unlock, UserPlus } from 'lucide-preact';
+import InlineAlert from '@/components/InlineAlert';
 import NetworkStatusBadge from '@/components/NetworkStatusBadge';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import { t } from '@/lib/i18n';
 import { getCurrentNetworkStatus, subscribeNetworkStatus, type NetworkStatus } from '@/lib/network-status';
 
@@ -55,19 +57,24 @@ interface AuthViewsProps {
 }
 
 function PasswordField(props: {
+  id?: string;
   label: string;
   value: string;
   onInput: (v: string) => void;
   autoFocus?: boolean;
   autoComplete?: string;
   placeholder?: string;
+  error?: string;
+  errorId?: string;
 }) {
   const [show, setShow] = useState(false);
+  const resolvedErrorId = props.errorId || (props.id ? getFieldErrorId(props.id) : undefined);
   return (
     <label className="field">
       <span>{props.label}</span>
       <div className="password-wrap">
         <input
+          id={props.id}
           className="input"
           type={show ? 'text' : 'password'}
           value={props.value}
@@ -75,11 +82,13 @@ function PasswordField(props: {
           autoFocus={props.autoFocus}
           autoComplete={props.autoComplete}
           placeholder={props.placeholder}
+          {...(resolvedErrorId ? getFieldErrorProps(resolvedErrorId, !!props.error) : {})}
         />
         <button type="button" className="eye-btn" onClick={() => setShow((v) => !v)}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
+      {props.error ? <InlineAlert id={resolvedErrorId}>{props.error}</InlineAlert> : null}
     </label>
   );
 }
@@ -121,6 +130,20 @@ export default function AuthViews(props: AuthViewsProps) {
   const unlockBusy = props.pendingAction === 'unlock';
   const passkeyPasswordPending = !!props.pendingPasskeyPasswordEmail;
   const showInviteCodeField = props.registrationInviteRequired !== false || !!props.registerValues.inviteCode.trim();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setFieldErrors({});
+  }, [props.mode, passkeyPasswordPending]);
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   if (props.mode === 'locked') {
     return (
@@ -129,6 +152,11 @@ export default function AuthViews(props: AuthViewsProps) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (!props.relaxedLoginInput && !props.unlockPassword) {
+                setFieldErrors({ unlockPassword: t('txt_please_input_master_password') });
+                return;
+              }
+              setFieldErrors({});
               props.onSubmitUnlock();
             }}
           >
@@ -136,12 +164,17 @@ export default function AuthViews(props: AuthViewsProps) {
             <p className="muted standalone-muted">{props.emailForLock}</p>
             <input type="text" value={props.emailForLock} autoComplete="username" readOnly hidden tabIndex={-1} aria-hidden="true" />
             <PasswordField
+              id="auth-unlock-password"
               label={t('txt_master_password')}
               value={props.unlockPassword}
               autoFocus
               autoComplete="current-password"
               placeholder={props.unlockPlaceholder}
-              onInput={props.onChangeUnlock}
+              error={fieldErrors.unlockPassword}
+              onInput={(value) => {
+                clearFieldError('unlockPassword');
+                props.onChangeUnlock(value);
+              }}
             />
             <div className="auth-support-row">
               <span />
@@ -195,12 +228,31 @@ export default function AuthViews(props: AuthViewsProps) {
   }
 
   if (props.mode === 'register') {
+    const registerEmailErrorId = getFieldErrorId('auth-register-email');
     return (
       <div className="auth-page">
         <StandalonePageFrame title={t('txt_create_account')} titleAccessory={<NetworkStatusBadge />}>
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
+              const nextErrors: Record<string, string> = {};
+              if (!props.registerValues.email.trim()) {
+                nextErrors.registerEmail = t('txt_please_input_email_and_password');
+              }
+              if (!props.registerValues.password) {
+                nextErrors.registerPassword = t('txt_please_input_email_and_password');
+              } else if (props.registerValues.password.length < 12) {
+                nextErrors.registerPassword = t('txt_master_password_must_be_at_least_12_chars');
+              }
+              if (props.registerValues.password !== props.registerValues.password2) {
+                nextErrors.registerPassword2 = t('txt_passwords_do_not_match');
+              }
+              if (Object.keys(nextErrors).length > 0) {
+                setFieldErrors(nextErrors);
+                return;
+              }
+              setFieldErrors({});
               props.onSubmitRegister();
             }}
           >
@@ -218,26 +270,41 @@ export default function AuthViews(props: AuthViewsProps) {
             <label className="field">
               <span>{t('txt_email')}</span>
               <input
+                id="auth-register-email"
                 className="input"
                 type="email"
                 value={props.registerValues.email}
                 autoComplete="email"
-                onInput={(e) =>
-                  props.onChangeRegister({ ...props.registerValues, email: (e.currentTarget as HTMLInputElement).value })
-                }
+                {...getFieldErrorProps(registerEmailErrorId, !!fieldErrors.registerEmail)}
+                onInput={(e) => {
+                  clearFieldError('registerEmail');
+                  props.onChangeRegister({ ...props.registerValues, email: (e.currentTarget as HTMLInputElement).value });
+                }}
               />
+              {fieldErrors.registerEmail ? <InlineAlert id={registerEmailErrorId}>{fieldErrors.registerEmail}</InlineAlert> : null}
             </label>
             <PasswordField
+              id="auth-register-password"
               label={t('txt_master_password')}
               value={props.registerValues.password}
               autoComplete="new-password"
-              onInput={(v) => props.onChangeRegister({ ...props.registerValues, password: v })}
+              error={fieldErrors.registerPassword}
+              onInput={(v) => {
+                clearFieldError('registerPassword');
+                clearFieldError('registerPassword2');
+                props.onChangeRegister({ ...props.registerValues, password: v });
+              }}
             />
             <PasswordField
+              id="auth-register-password2"
               label={t('txt_confirm_master_password')}
               value={props.registerValues.password2}
               autoComplete="new-password"
-              onInput={(v) => props.onChangeRegister({ ...props.registerValues, password2: v })}
+              error={fieldErrors.registerPassword2}
+              onInput={(v) => {
+                clearFieldError('registerPassword2');
+                props.onChangeRegister({ ...props.registerValues, password2: v });
+              }}
             />
             <label className="field">
               <span>{t('txt_password_hint_optional')}</span>
@@ -279,16 +346,37 @@ export default function AuthViews(props: AuthViewsProps) {
     );
   }
 
+  const loginEmailErrorId = getFieldErrorId('auth-login-email');
   return (
     <div className="auth-page">
       <StandalonePageFrame title={t('txt_log_in')} titleAccessory={<NetworkStatusBadge />}>
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             if (passkeyPasswordPending) {
+              if (!props.passkeyPassword) {
+                setFieldErrors({ passkeyPassword: t('txt_please_input_master_password') });
+                return;
+              }
+              setFieldErrors({});
               props.onSubmitPasskeyPassword();
               return;
             }
+            if (!props.relaxedLoginInput) {
+              const nextErrors: Record<string, string> = {};
+              if (!props.loginValues.email.trim()) {
+                nextErrors.loginEmail = t('txt_please_input_email_and_password');
+              }
+              if (!props.loginValues.password) {
+                nextErrors.loginPassword = t('txt_please_input_email_and_password');
+              }
+              if (Object.keys(nextErrors).length > 0) {
+                setFieldErrors(nextErrors);
+                return;
+              }
+            }
+            setFieldErrors({});
             props.onSubmitLogin();
           }}
         >
@@ -298,12 +386,17 @@ export default function AuthViews(props: AuthViewsProps) {
               <p className="muted standalone-muted">{props.pendingPasskeyPasswordEmail}</p>
               <input type="text" value={props.pendingPasskeyPasswordEmail || ''} autoComplete="username" readOnly hidden tabIndex={-1} aria-hidden="true" />
               <PasswordField
+                id="auth-passkey-password"
                 label={t('txt_master_password')}
                 value={props.passkeyPassword}
                 autoFocus
                 autoComplete="current-password"
                 placeholder={props.authPlaceholder}
-                onInput={props.onChangePasskeyPassword}
+                error={fieldErrors.passkeyPassword}
+                onInput={(value) => {
+                  clearFieldError('passkeyPassword');
+                  props.onChangePasskeyPassword(value);
+                }}
               />
               <button type="submit" className="btn btn-primary full" disabled={loginBusy}>
                 <Unlock size={16} className="btn-icon" />
@@ -320,21 +413,32 @@ export default function AuthViews(props: AuthViewsProps) {
           <label className="field">
             <span>{t('txt_email')}</span>
             <input
+              id="auth-login-email"
               className="input"
               type={props.relaxedLoginInput ? 'text' : 'email'}
               value={props.loginValues.email}
               autoComplete="username"
               placeholder={props.authPlaceholder}
               autoFocus
-              onInput={(e) => props.onChangeLogin({ ...props.loginValues, email: (e.currentTarget as HTMLInputElement).value })}
+              {...getFieldErrorProps(loginEmailErrorId, !!fieldErrors.loginEmail)}
+              onInput={(e) => {
+                clearFieldError('loginEmail');
+                props.onChangeLogin({ ...props.loginValues, email: (e.currentTarget as HTMLInputElement).value });
+              }}
             />
+            {fieldErrors.loginEmail ? <InlineAlert id={loginEmailErrorId}>{fieldErrors.loginEmail}</InlineAlert> : null}
           </label>
           <PasswordField
+            id="auth-login-password"
             label={t('txt_master_password')}
             value={props.loginValues.password}
             autoComplete="current-password"
             placeholder={props.authPlaceholder}
-            onInput={(v) => props.onChangeLogin({ ...props.loginValues, password: v })}
+            error={fieldErrors.loginPassword}
+            onInput={(v) => {
+              clearFieldError('loginPassword');
+              props.onChangeLogin({ ...props.loginValues, password: v });
+            }}
           />
           <div className="auth-support-row">
             <span />

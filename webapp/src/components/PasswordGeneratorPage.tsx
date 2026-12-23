@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Check, Copy, Download, LoaderCircle, Minus, Plus, RefreshCw, ShieldCheck } from 'lucide-preact';
+import InlineAlert from '@/components/InlineAlert';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import {
@@ -273,8 +274,8 @@ function downloadText(filename: string, value: string): void {
 }
 
 function SshKeyOutput(props: { value: GeneratedSshKey | null; loading: boolean; error: string; comment: string }) {
-  if (props.loading) return <div className="generator-key-status"><LoaderCircle size={24} className="generator-spinner" /><span>{t('txt_generator_ssh_generating')}</span></div>;
-  if (props.error) return <div className="generator-key-status error">{props.error}</div>;
+  if (props.loading) return <div className="generator-key-status" role="status" aria-live="polite" aria-busy="true"><LoaderCircle size={24} className="generator-spinner" aria-hidden="true" /><span>{t('txt_generator_ssh_generating')}</span></div>;
+  if (props.error) return <InlineAlert variant="custom" className="generator-key-status error">{props.error}</InlineAlert>;
   if (!props.value) return null;
   const publicKey = publicKeyWithComment(props.value.publicKey, props.comment);
   const copyField = (value: string) => void copyTextToClipboard(value);

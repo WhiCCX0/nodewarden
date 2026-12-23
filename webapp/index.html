@@ -83,15 +83,28 @@
         0% { background-position: 180% 0; }
         100% { background-position: -180% 0; }
       }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="boot-screen">
-        <div class="boot-card" aria-label="Loading NodeWarden">
+        <div class="boot-card" role="status" aria-live="polite" aria-busy="true" aria-label="Loading NodeWarden">
+          <span class="sr-only">Loading NodeWarden</span>
           <img class="boot-logo" src="/nodewarden-logo.svg" alt="" />
-          <div class="boot-line"></div>
-          <div class="boot-line short"></div>
+          <div class="boot-line" aria-hidden="true"></div>
+          <div class="boot-line short" aria-hidden="true"></div>
         </div>
       </div>
     </div>

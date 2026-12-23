@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, ChevronDown, ChevronUp, ExternalLink, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-preact';
+import InlineAlert from '@/components/InlineAlert';
 import LoadingState from '@/components/LoadingState';
+import { getFieldErrorId, getFieldErrorProps } from '@/lib/form-a11y';
 import { t } from '@/lib/i18n';
 import type { CustomEquivalentDomain, DomainRules } from '@/lib/types';
 import { normalizeEquivalentDomain } from '@shared/domain-normalize';
@@ -137,11 +139,13 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
   const [editingDomains, setEditingDomains] = useState<string[]>(createEmptyDomains);
   const [newRuleInvalidIndexes, setNewRuleInvalidIndexes] = useState<Set<number>>(new Set());
   const [editingInvalidIndexes, setEditingInvalidIndexes] = useState<Set<number>>(new Set());
+  const [validationError, setValidationError] = useState('');
   const [excludedTypes, setExcludedTypes] = useState<Set<number>>(new Set());
   const [expandedCustomRules, setExpandedCustomRules] = useState<Set<string>>(new Set());
   const [expandedGlobalRules, setExpandedGlobalRules] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('');
+  const errorId = getFieldErrorId('domain-rules');
 
   useEffect(() => {
     setCustomRules(toEditableCustomRules(props.rules));
@@ -150,6 +154,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
     setEditingDomains(createEmptyDomains());
     setNewRuleInvalidIndexes(new Set());
     setEditingInvalidIndexes(new Set());
+    setValidationError('');
     setExpandedCustomRules(new Set());
     setExpandedGlobalRules(new Set());
     setExcludedTypes(new Set((props.rules?.globalEquivalentDomains || []).filter((entry) => entry.excluded).map((entry) => entry.type)));
@@ -178,6 +183,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
     setEditingRuleId(rule.id);
     setEditingDomains(rule.domains.length >= 2 ? [...rule.domains] : createEmptyDomains());
     setEditingInvalidIndexes(new Set());
+    setValidationError('');
   }
 
   function confirmEditCustomRule(): void {
@@ -185,35 +191,46 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
     const invalidIndexes = getInvalidDomainIndexes(editingDomains);
     setEditingInvalidIndexes(invalidIndexes);
     if (invalidIndexes.size) {
-      props.onNotify('warning', t('txt_domain_rule_invalid_domains'));
+      setValidationError(t('txt_domain_rule_invalid_domains'));
       return;
     }
     const domains = normalizeDomainList(editingDomains);
     if (domains.length < 2) {
-      props.onNotify('warning', t('txt_domain_rule_needs_two_domains'));
+      const missingIndexes = new Set(
+        editingDomains.map((domain, index) => (normalizeDomain(domain) ? -1 : index)).filter((index) => index >= 0)
+      );
+      setEditingInvalidIndexes(missingIndexes.size ? missingIndexes : new Set(editingDomains.map((_, index) => index)));
+      setValidationError(t('txt_domain_rule_needs_two_domains'));
       return;
     }
     setCustomRules((rules) => rules.map((rule) => rule.id === editingRuleId ? { ...rule, domains } : rule));
     setEditingRuleId(null);
     setEditingDomains(createEmptyDomains());
+    setValidationError('');
   }
 
   function cancelEditCustomRule(): void {
     setEditingRuleId(null);
     setEditingDomains(createEmptyDomains());
     setEditingInvalidIndexes(new Set());
+    setValidationError('');
   }
 
   function addNewRule(): void {
-    const invalidIndexes = getInvalidDomainIndexes(newRuleDomains || []);
+    const currentDomains = newRuleDomains || [];
+    const invalidIndexes = getInvalidDomainIndexes(currentDomains);
     setNewRuleInvalidIndexes(invalidIndexes);
     if (invalidIndexes.size) {
-      props.onNotify('warning', t('txt_domain_rule_invalid_domains'));
+      setValidationError(t('txt_domain_rule_invalid_domains'));
       return;
     }
-    const domains = normalizeDomainList(newRuleDomains || []);
+    const domains = normalizeDomainList(currentDomains);
     if (domains.length < 2) {
-      props.onNotify('warning', t('txt_domain_rule_needs_two_domains'));
+      const missingIndexes = new Set(
+        currentDomains.map((domain, index) => (normalizeDomain(domain) ? -1 : index)).filter((index) => index >= 0)
+      );
+      setNewRuleInvalidIndexes(missingIndexes.size ? missingIndexes : new Set(currentDomains.map((_, index) => index)));
+      setValidationError(t('txt_domain_rule_needs_two_domains'));
       return;
     }
     setCustomRules((rules) => [
@@ -226,6 +243,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
     ]);
     setNewRuleDomains(null);
     setNewRuleInvalidIndexes(new Set());
+    setValidationError('');
   }
 
   function removeCustomRule(index: number): void {
@@ -300,7 +318,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
               className={`input domain-rule-inline-input${invalidIndexes.has(index) ? ' domain-rule-input-invalid' : ''}`}
               value={domain}
               placeholder="example.com"
-              aria-invalid={invalidIndexes.has(index)}
+              {...getFieldErrorProps(errorId, invalidIndexes.has(index))}
               onInput={(event) => onChange(index, (event.currentTarget as HTMLInputElement).value)}
             />
             {domains.length > 2 && onRemove && (
@@ -366,13 +384,16 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
               setEditingInvalidIndexes(new Set());
               setNewRuleDomains((current) => current || createEmptyDomains());
               setNewRuleInvalidIndexes(new Set());
+              setValidationError('');
             }}>
               <Plus size={14} className="btn-icon" />
               {t('txt_add')}
             </button>
           </div>
 
-          {props.error && <div className="status-error">{props.error}</div>}
+          {(validationError || props.error) && (
+            <InlineAlert id={errorId} variant="status">{validationError || props.error}</InlineAlert>
+          )}
 
           {newRuleDomains && (
             <div className="domain-rule-row domain-rule-editing-row domain-rule-new-row">
@@ -385,16 +406,19 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
                     setNewRuleInvalidIndexes((current) => {
                       const next = new Set(current);
                       next.delete(index);
+                      if (!next.size) setValidationError('');
                       return next;
                     });
                   },
                   () => {
                     setNewRuleDomains((domains) => [...(domains || createEmptyDomains()), '']);
                     setNewRuleInvalidIndexes(new Set());
+                    setValidationError('');
                   },
                   (index) => setNewRuleDomains((domains) => {
                     const current = domains || createEmptyDomains();
                     setNewRuleInvalidIndexes(new Set());
+                    setValidationError('');
                     return current.length > 2 ? current.filter((_, currentIndex) => currentIndex !== index) : current;
                   })
                 )}
@@ -407,6 +431,7 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
                 <button type="button" className="btn btn-secondary small" onClick={() => {
                   setNewRuleDomains(null);
                   setNewRuleInvalidIndexes(new Set());
+                  setValidationError('');
                 }}>
                   <X size={14} className="btn-icon" />
                   {t('txt_cancel')}
@@ -428,15 +453,18 @@ export default function DomainRulesPage(props: DomainRulesPageProps) {
                         setEditingInvalidIndexes((current) => {
                           const next = new Set(current);
                           next.delete(domainIndex);
+                          if (!next.size) setValidationError('');
                           return next;
                         });
                       },
                       () => {
                         setEditingDomains((domains) => [...domains, '']);
                         setEditingInvalidIndexes(new Set());
+                        setValidationError('');
                       },
                       (domainIndex) => {
                         setEditingInvalidIndexes(new Set());
+                        setValidationError('');
                         setEditingDomains((domains) => domains.length > 2 ? domains.filter((_, currentIndex) => currentIndex !== domainIndex) : domains);
                       }
                     )}

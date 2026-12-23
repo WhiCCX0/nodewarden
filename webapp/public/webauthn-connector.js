@@ -378,6 +378,7 @@ function browserErrorMessage(error) {
 async function initializePage() {
   const button = document.getElementById('webauthn-button');
   if (!button) return;
+  const status = document.getElementById('webauthn-status');
 
   let request;
   let publicKey;
@@ -389,13 +390,19 @@ async function initializePage() {
   const defaultText = 'Read security key';
   const awaitingDefaultText = 'Awaiting security key interaction...';
 
+  function announceStatus(message) {
+    if (status) status.textContent = String(message || '');
+  }
+
   function setButton(awaiting = false) {
-    button.textContent = awaiting
+    const label = awaiting
       ? request?.awaitingText || awaitingDefaultText
       : request?.buttonText || defaultText;
+    button.textContent = label;
     button.setAttribute('aria-disabled', awaiting ? 'true' : 'false');
     button.setAttribute('aria-busy', awaiting ? 'true' : 'false');
     button.onclick = awaiting ? null : executeWebAuthn;
+    if (awaiting) announceStatus(label);
   }
 
   function post(message) {
@@ -403,6 +410,7 @@ async function initializePage() {
   }
 
   function reportError(error) {
+    announceStatus(browserErrorMessage(error));
     if (channel) post(`error|${browserErrorMessage(error)}`);
     setButton(false);
   }
@@ -447,8 +455,10 @@ async function initializePage() {
     }
     setButton(false);
   } catch (error) {
-    button.textContent = browserErrorMessage(error);
+    const message = browserErrorMessage(error);
+    button.textContent = message;
     button.setAttribute('aria-disabled', 'true');
+    announceStatus(message);
     return;
   }
 

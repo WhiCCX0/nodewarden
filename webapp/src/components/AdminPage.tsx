@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, Clipboard, Plus, RefreshCw, Trash2, UserCheck, UserX } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import InlineAlert from '@/components/InlineAlert';
 import LoadingState from '@/components/LoadingState';
 import type { AdminInvite, AdminUser } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -53,13 +54,13 @@ export default function AdminPage(props: AdminPageProps) {
   return (
     <div className="stack">
       {!!props.error && (
-        <div className="local-error">
+        <InlineAlert>
           <span>{props.error}</span>
           <button type="button" className="btn btn-secondary small" onClick={props.onRefresh}>
             <RefreshCw size={14} className="btn-icon" />
             {t('txt_refresh')}
           </button>
-        </div>
+        </InlineAlert>
       )}
       <section className="card">
         <div className="section-head">

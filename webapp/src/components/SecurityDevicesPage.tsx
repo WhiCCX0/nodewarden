@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { CheckSquare, Clock3, Pencil, RefreshCw, ShieldCheck, ShieldOff, Trash2 } from 'lucide-preact';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import InlineAlert from '@/components/InlineAlert';
 import LoadingState from '@/components/LoadingState';
 import PendingAuthRequestsPanel from '@/components/PendingAuthRequestsPanel';
 import type { AuthRequest, AuthorizedDevice } from '@/lib/types';
@@ -158,13 +159,13 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
             </div>
           </div>
           {!!props.error && (
-            <div className="local-error">
+            <InlineAlert>
               <span>{props.error}</span>
               <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={props.onRefresh}>
                 <RefreshCw size={14} className="btn-icon" />
                 {t('txt_refresh')}
               </button>
-            </div>
+            </InlineAlert>
           )}
           <table className="table authorized-devices-table">
           <colgroup>
