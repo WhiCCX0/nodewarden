@@ -133,7 +133,11 @@ async function trimRuntimeCache(cache, maxEntries) {
 
 async function cacheFirst(request) {
   const shellCache = await caches.open(APP_SHELL_CACHE);
-  const cachedShell = await shellCache.match(request);
+  // Installation uses cache.add(url). Match that request for built assets:
+  // a module fetch can include Origin and miss the precache under Vary: Origin.
+  const pathname = new URL(request.url).pathname;
+  const isPrecachedAsset = pathname.startsWith('/assets/') && PRECACHE_URLS.includes(pathname);
+  const cachedShell = await shellCache.match(isPrecachedAsset ? request.url : request);
   if (cachedShell) return cachedShell;
 
   const runtimeCache = await caches.open(RUNTIME_CACHE);
