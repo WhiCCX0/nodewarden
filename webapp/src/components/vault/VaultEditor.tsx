@@ -1,7 +1,6 @@
 import type { RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
 import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
-import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
 import { normalizeTotpInput } from '@/lib/crypto';
@@ -175,7 +174,7 @@ export default function VaultEditor(props: VaultEditorProps) {
     return new window.BarcodeDetector({ formats: ['qr_code'] });
   };
 
-  const decodeTotpQrCanvas = (source: ImageBitmap | HTMLVideoElement): string => {
+  const decodeTotpQrCanvas = async (source: ImageBitmap | HTMLVideoElement): Promise<string> => {
     const width = 'videoWidth' in source ? source.videoWidth : source.width;
     const height = 'videoHeight' in source ? source.videoHeight : source.height;
     if (!width || !height) return '';
@@ -191,6 +190,7 @@ export default function VaultEditor(props: VaultEditorProps) {
     context.fillRect(0, 0, width, height);
     context.drawImage(source, 0, 0, width, height);
     const imageData = context.getImageData(0, 0, width, height);
+    const { default: jsQR } = await import('jsqr');
     return String(jsQR(imageData.data, width, height)?.data || '').trim();
   };
 
@@ -205,7 +205,7 @@ export default function VaultEditor(props: VaultEditorProps) {
         // Fall back to jsQR when the native detector is present but not usable.
       }
     }
-    const value = decodeTotpQrCanvas(source);
+    const value = await decodeTotpQrCanvas(source);
     return value ? applyTotpQrValue(value) : false;
   };
 
@@ -274,14 +274,15 @@ export default function VaultEditor(props: VaultEditorProps) {
           const now = performance.now();
           if (now - lastCanvasScan >= 250) {
             lastCanvasScan = now;
-            value = decodeTotpQrCanvas(video);
+            value = await decodeTotpQrCanvas(video);
           }
         }
+        if (stopped) return;
         if (value && applyTotpQrValue(value)) return;
       } catch {
         // Keep the camera active; transient frame decode failures are common.
       }
-      totpQrFrameRef.current = window.requestAnimationFrame(scan);
+      if (!stopped) totpQrFrameRef.current = window.requestAnimationFrame(scan);
     };
 
     setTotpQrBusy(true);

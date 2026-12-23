@@ -18,7 +18,6 @@ import {
 } from './shared';
 import { readResponseBytesWithProgress } from '../download';
 import { toBufferSource } from '../crypto';
-import { unzipSync, zipSync } from 'fflate';
 
 export type {
   BackupDestinationConfig,
@@ -226,6 +225,7 @@ export async function buildCompleteAdminBackupExport(
     return payload;
   }
 
+  const { unzipSync, zipSync } = await import('fflate');
   const zipped = unzipSync(payload.bytes);
   const manifestBytes = zipped['manifest.json'];
   if (!manifestBytes) {

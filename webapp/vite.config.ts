@@ -292,6 +292,18 @@ export default defineConfig(({ mode }) => {
         output: {
           codeSplitting: {
             groups: [
+              // Keep shared, on-demand tools out of the entry's modulepreload list.
+              {
+                name: 'zip-tools',
+                test: /[\\/](?:node_modules[\\/](?:fflate|@zip\.js[\\/]zip\.js)[\\/]|src[\\/]lib[\\/]export-formats\.ts$)/,
+                includeDependenciesRecursively: false,
+                priority: 20,
+              },
+              {
+                name: 'eff-wordlist',
+                test: /[\\/]src[\\/]lib[\\/]eff-word-list\.ts$/,
+                priority: 20,
+              },
               {
                 name: 'shared',
                 minShareCount: 2,

@@ -2,18 +2,6 @@ import { useMemo, useState } from 'preact/hooks';
 import { cipherFieldMetadata } from '@/lib/cipher-fields';
 import type { ImportAttachmentFile, ImportResultSummary } from '@/components/ImportPage';
 import type { ExportRequest, ZipAttachmentEntry } from '@/lib/export-formats';
-import {
-  attachNodeWardenEncryptedAttachmentPayload,
-  buildAccountEncryptedBitwardenJsonString,
-  buildBitwardenCsvString,
-  buildBitwardenZipBytes,
-  buildExportFileName,
-  buildNodeWardenAttachmentRecords,
-  buildNodeWardenPlainJsonDocument,
-  buildPasswordProtectedBitwardenJsonString,
-  buildPlainBitwardenJsonString,
-  encryptZipBytesWithPassword,
-} from '@/lib/export-formats';
 import { base64ToBytes, decryptBw, decryptBwFileData, decryptStr } from '@/lib/crypto';
 import { decryptSingleCipher } from '@/lib/decrypt-cipher';
 import { t } from '@/lib/i18n';
@@ -1113,6 +1101,18 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         const verifyDerived = await deriveLoginHash(email, masterPassword, defaultKdfIterations);
         await verifyMasterPassword(authedFetch, verifyDerived.hash);
 
+        const {
+          attachNodeWardenEncryptedAttachmentPayload,
+          buildAccountEncryptedBitwardenJsonString,
+          buildBitwardenCsvString,
+          buildBitwardenZipBytes,
+          buildExportFileName,
+          buildNodeWardenAttachmentRecords,
+          buildNodeWardenPlainJsonDocument,
+          buildPasswordProtectedBitwardenJsonString,
+          buildPlainBitwardenJsonString,
+          encryptZipBytesWithPassword,
+        } = await import('@/lib/export-formats');
         const rawFolders = encryptedFolders || [];
         const rawCiphers = encryptedCiphers || [];
         if (!rawFolders || !rawCiphers) throw new Error(t('txt_vault_not_ready'));
