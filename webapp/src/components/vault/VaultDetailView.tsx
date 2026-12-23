@@ -157,7 +157,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
     <>
       {Number(props.selectedCipher.reprompt || 0) === 1 && props.repromptApprovedCipherId !== props.selectedCipher.id && (
         <div className="card">
-          <h4>{t('txt_master_password_reprompt_2')}</h4>
+          <h2 className="card-heading">{t('txt_master_password_reprompt_2')}</h2>
           <div className="detail-sub">{t('txt_this_item_requires_master_password_every_time_before_viewing_details')}</div>
           <div className="actions detail-unlock-actions">
             <button type="button" className="btn btn-primary" onClick={props.onOpenReprompt}>
@@ -174,7 +174,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                 <VaultListIcon cipher={props.selectedCipher} />
               </span>
               <div className="detail-title-main">
-                <h3 className="detail-title">{props.selectedCipher.decName || t('txt_no_name')}</h3>
+                <h2 className="detail-title">{props.selectedCipher.decName || t('txt_no_name')}</h2>
                 <div className="detail-folder-line">
                   <Folder size={13} aria-hidden="true" />
                   <span>{props.folderName(props.selectedCipher.folderId)}</span>
@@ -186,7 +186,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.login && (
             <div className="card">
-              <h4>{t('txt_login_credentials')}</h4>
+              <h3 className="card-heading">{t('txt_login_credentials')}</h3>
               <div className="kv-row">
                 <span className="kv-label">{t('txt_username')}</span>
                 <div className="kv-main">
@@ -275,7 +275,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {(props.selectedCipher.login?.uris || []).length > 0 && (
             <div className="card">
-              <h4>{t('txt_autofill_options')}</h4>
+              <h3 className="card-heading">{t('txt_autofill_options')}</h3>
               {(props.selectedCipher.login?.uris || []).map((uri, index) => {
                 const value = uri.decUri || uri.uri || '';
                 if (!value.trim()) return null;
@@ -303,7 +303,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.card && (
             <div className="card">
-              <h4>{t('txt_card_details')}</h4>
+              <h3 className="card-heading">{t('txt_card_details')}</h3>
               <div className="kv-line"><span>{t('txt_cardholder_name')}</span><strong>{props.selectedCipher.card.decCardholderName || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_number')}</span><strong>{props.selectedCipher.card.decNumber || ''}</strong></div>
               <div className="kv-line">
@@ -320,7 +320,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.identity && (
             <div className="card">
-              <h4>{t('txt_identity_details')}</h4>
+              <h3 className="card-heading">{t('txt_identity_details')}</h3>
               <div className="kv-line"><span>{t('txt_name')}</span><strong>{`${props.selectedCipher.identity.decFirstName || ''} ${props.selectedCipher.identity.decLastName || ''}`.trim()}</strong></div>
               <div className="kv-line"><span>{t('txt_username')}</span><strong>{props.selectedCipher.identity.decUsername || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_email')}</span><strong>{props.selectedCipher.identity.decEmail || ''}</strong></div>
@@ -332,7 +332,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.sshKey && (
             <div className="card">
-              <h4>{t('txt_ssh_key')}</h4>
+              <h3 className="card-heading">{t('txt_ssh_key')}</h3>
               <div className="kv-row">
                 <span className="kv-label">{t('txt_private_key')}</span>
                 <div className="kv-main">
@@ -384,7 +384,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.bankAccount && (
             <div className="card">
-              <h4>{t('txt_bank_account_details')}</h4>
+              <h3 className="card-heading">{t('txt_bank_account_details')}</h3>
               <div className="kv-line"><span>{t('txt_bank_name')}</span><strong>{props.selectedCipher.bankAccount.decBankName || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_name_on_account')}</span><strong>{props.selectedCipher.bankAccount.decNameOnAccount || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_account_type')}</span><strong>{props.selectedCipher.bankAccount.decAccountType || ''}</strong></div>
@@ -400,7 +400,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.driversLicense && (
             <div className="card">
-              <h4>{t('txt_drivers_license_details')}</h4>
+              <h3 className="card-heading">{t('txt_drivers_license_details')}</h3>
               <div className="kv-line"><span>{t('txt_name')}</span><strong>{[props.selectedCipher.driversLicense.decFirstName, props.selectedCipher.driversLicense.decMiddleName, props.selectedCipher.driversLicense.decLastName].filter(Boolean).join(' ')}</strong></div>
               <div className="kv-line"><span>{t('txt_date_of_birth')}</span><strong>{props.selectedCipher.driversLicense.decDateOfBirth || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_license_number')}</span><strong>{props.selectedCipher.driversLicense.decLicenseNumber || ''}</strong></div>
@@ -415,7 +415,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {props.selectedCipher.passport && (
             <div className="card">
-              <h4>{t('txt_passport_details')}</h4>
+              <h3 className="card-heading">{t('txt_passport_details')}</h3>
               <div className="kv-line"><span>{t('txt_name')}</span><strong>{[props.selectedCipher.passport.decGivenName, props.selectedCipher.passport.decSurname].filter(Boolean).join(' ')}</strong></div>
               <div className="kv-line"><span>{t('txt_date_of_birth')}</span><strong>{props.selectedCipher.passport.decDateOfBirth || ''}</strong></div>
               <div className="kv-line"><span>{t('txt_sex')}</span><strong>{props.selectedCipher.passport.decSex || ''}</strong></div>
@@ -433,14 +433,14 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {!!(props.selectedCipher.decNotes || '').trim() && (
             <div className="card">
-              <h4>{t('txt_notes')}</h4>
+              <h3 className="card-heading">{t('txt_notes')}</h3>
               <div className="notes">{props.selectedCipher.decNotes || ''}</div>
             </div>
           )}
 
           {(props.selectedCipher.fields || []).some((x) => parseFieldType(x.type) !== 3) && (
             <div className="card">
-              <h4>{t('txt_custom_fields')}</h4>
+              <h3 className="card-heading">{t('txt_custom_fields')}</h3>
               {(props.selectedCipher.fields || [])
                 .filter((x) => parseFieldType(x.type) !== 3)
                 .map((field, index) => {
@@ -503,7 +503,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {selectedAttachments.some((attachment) => String(attachment?.id || '').trim()) && (
             <div className="card">
-              <h4>{t('txt_attachments')}</h4>
+              <h3 className="card-heading">{t('txt_attachments')}</h3>
               <div className="attachment-list">
                 {selectedAttachments.map((attachment) => {
                   const attachmentId = String(attachment?.id || '').trim();
@@ -537,7 +537,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {(props.selectedCipher.creationDate || props.selectedCipher.revisionDate) && (
             <div className="card">
-              <h4>{t('txt_item_history')}</h4>
+              <h3 className="card-heading">{t('txt_item_history')}</h3>
               <div className="detail-sub">{t('txt_last_edited_value', { value: formatHistoryTime(props.selectedCipher.revisionDate) })}</div>
               <div className="detail-sub">{t('txt_created_value', { value: formatHistoryTime(props.selectedCipher.creationDate) })}</div>
               {!!props.selectedCipher.login?.passwordRevisionDate && (

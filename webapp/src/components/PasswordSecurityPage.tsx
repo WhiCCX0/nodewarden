@@ -81,7 +81,7 @@ export default function PasswordSecurityPage(props: PasswordSecurityPageProps) {
       <div className="password-security-intro card">
         <div className="password-security-intro-icon"><ShieldCheck size={22} /></div>
         <div>
-          <h2>{t('txt_password_security')}</h2>
+          <h2 className="password-security-intro-title">{t('txt_password_security_overview')}</h2>
           <p>{t('txt_password_security_privacy')}</p>
           {scannedAt && <p className="password-security-checked-at">{t('txt_password_security_last_checked', { value: formatCheckedAt(scannedAt) })}</p>}
         </div>

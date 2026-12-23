@@ -1,4 +1,4 @@
-﻿import { useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
@@ -712,7 +712,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
     <div className="import-export-page">
       <div className="import-export-panels">
       <section className="card import-export-panel">
-        <h3>{t('txt_import')}</h3>
+        <h2 className="import-export-heading">{t('txt_import')}</h2>
         <p className="backup-inline-note">{t('txt_import_vault_data_hint')}</p>
         <div className="field-grid">
           <label className="field field-span-2">
@@ -793,7 +793,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
       </section>
 
       <section className="card import-export-panel">
-        <h3>{t('txt_export')}</h3>
+        <h2 className="import-export-heading">{t('txt_export')}</h2>
         <p className="backup-inline-note">{t('txt_export_vault_data_hint')}</p>
         <div className="field-grid">
           <label className="field field-span-2">

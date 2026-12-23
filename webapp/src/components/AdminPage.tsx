@@ -63,7 +63,7 @@ export default function AdminPage(props: AdminPageProps) {
       )}
       <section className="card">
         <div className="section-head">
-          <h3>{t('txt_users')}</h3>
+          <h2 className="section-heading">{t('txt_users')}</h2>
           <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={props.onRefresh}>
             <RefreshCw size={14} className="btn-icon" /> {t('txt_refresh')}
           </button>
@@ -132,7 +132,7 @@ export default function AdminPage(props: AdminPageProps) {
 
       <section className="card admin-invites-card">
         <div className="section-head admin-invites-head">
-          <h3>{t('txt_invites')}</h3>
+          <h2 className="section-heading">{t('txt_invites')}</h2>
           <div className="actions admin-invites-head-actions">
             <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={props.onRefresh}>
               <RefreshCw size={14} className="btn-icon" /> {t('txt_refresh')}

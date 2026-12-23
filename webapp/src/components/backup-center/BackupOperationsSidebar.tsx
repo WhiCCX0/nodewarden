@@ -48,7 +48,7 @@ export function BackupOperationsSidebar(props: BackupOperationsSidebarProps) {
   return (
     <aside className="backup-operations-sidebar">
       <div className="section-head">
-        <h3>{t('txt_backup_manual')}</h3>
+        <h2 className="section-heading">{t('txt_backup_manual')}</h2>
       </div>
       <div className="backup-actions-stack">
         <button type="button" className="btn btn-primary" disabled={props.disableWhileBusy} onClick={props.onExport}>
@@ -85,7 +85,7 @@ export function BackupOperationsSidebar(props: BackupOperationsSidebarProps) {
 
         <div className="backup-recommendations-body">
           <div className="backup-recommendation-group">
-            <h4 className="backup-recommendation-group-title">{t('txt_backup_recommend_group_webdav')}</h4>
+            <h3 className="backup-recommendation-group-title">{t('txt_backup_recommend_group_webdav')}</h3>
             <div className="backup-recommendation-list">
               {props.recommendedWebDavProviders.map((provider) => (
                 <button
@@ -113,7 +113,7 @@ export function BackupOperationsSidebar(props: BackupOperationsSidebarProps) {
             </div>
           </div>
           <div className="backup-recommendation-group">
-            <h4 className="backup-recommendation-group-title">{t('txt_backup_recommend_group_s3')}</h4>
+            <h3 className="backup-recommendation-group-title">{t('txt_backup_recommend_group_s3')}</h3>
             {props.recommendedS3Providers.length ? (
           <div className="backup-recommendation-list">
             {props.recommendedS3Providers.map((provider) => (

@@ -163,7 +163,7 @@ export default function PasswordGeneratorPage() {
         </section>
 
         <section className="generator-options-card" aria-labelledby="generator-options-title">
-          <h2 id="generator-options-title">{t('txt_options')}</h2>
+          <h2 id="generator-options-title" className="generator-options-title">{t('txt_options')}</h2>
           {settings.mode === 'password' && (
             <PasswordOptionFields options={settings.password} onChange={changePasswordOption} onCharacterTypeChange={changeCharacterType} />
           )}

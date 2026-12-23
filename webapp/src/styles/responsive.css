@@ -118,11 +118,19 @@
   }
 
   .brand-wordmark {
-    @apply hidden;
+    width: clamp(96px, 28vw, 132px);
   }
 
   .mobile-page-title {
-    @apply inline;
+    @apply hidden;
+  }
+
+  .page-header {
+    padding: 2px 2px 8px;
+  }
+
+  .page-header-title {
+    font-size: 18px;
   }
 
   .topbar-actions .user-chip,
@@ -577,7 +585,7 @@
     border-radius: 14px;
   }
 
-  .mobile-detail-sheet .card h4 {
+  .mobile-detail-sheet .card .card-heading {
     margin: 0 0 8px;
     font-size: 15px;
     line-height: 1.25;
@@ -597,8 +605,8 @@
     min-width: 0;
   }
 
-  .mobile-detail-sheet .section-head h3,
-  .mobile-detail-sheet .section-head h4 {
+  .mobile-detail-sheet .section-head .section-heading,
+  .mobile-detail-sheet .section-head .card-heading {
     margin: 0;
     min-width: 0;
   }
@@ -1047,8 +1055,8 @@
     padding: 0;
   }
 
-  .settings-module h3,
-  .settings-submodule h3 {
+  .settings-module-heading,
+  .settings-submodule-heading {
     margin-bottom: 8px;
     font-size: 15px;
     line-height: 1.25;
@@ -1060,7 +1068,8 @@
     gap: 8px;
   }
 
-  .settings-module-head h3 {
+  .settings-module-head .settings-module-heading,
+  .settings-module-head .settings-submodule-heading {
     margin: 0;
   }
 
@@ -1196,7 +1205,7 @@
     border-radius: .5rem;
   }
 
-  .settings-module .sensitive-action h4 {
+  .settings-module .sensitive-action .card-heading {
     margin-bottom: 4px;
     font-size: 14px;
   }
@@ -1273,9 +1282,9 @@
     font-size: 12px;
   }
 
-  .backup-operations-sidebar .section-head h3,
-  .backup-destination-sidebar .section-head h3,
-  .backup-detail-panel .section-head h3 {
+  .backup-operations-sidebar .section-head .section-heading,
+  .backup-destination-sidebar .section-head .section-heading,
+  .backup-detail-panel .section-head .section-heading {
     margin: 0;
     font-size: 15px;
     line-height: 1.25;

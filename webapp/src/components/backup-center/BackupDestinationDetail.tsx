@@ -232,7 +232,7 @@ export function BackupDestinationDetail(props: BackupDestinationDetailProps) {
   return (
     <section className="backup-detail-panel">
       <div className="section-head">
-        <h3>{t('txt_backup_destination_detail_title')}</h3>
+        <h2 className="section-heading">{t('txt_backup_destination_detail_title')}</h2>
         {props.selectedDestination ? (
           <div className="actions">
             <button type="button" className="btn btn-primary small" disabled={props.loadingSettings || props.disableWhileBusy} onClick={props.onSaveSettings}>

@@ -48,7 +48,7 @@ export default function PendingAuthRequestsPanel(props: PendingAuthRequestsPanel
   return (
     <section className={props.className || 'card settings-module'}>
       <div className="settings-module-head">
-        <h3>{t('txt_pending_device_logins')}</h3>
+        <h2 className="settings-module-heading">{t('txt_pending_device_logins')}</h2>
         <button
           type="button"
           className="btn btn-secondary small"

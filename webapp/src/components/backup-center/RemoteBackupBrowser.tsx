@@ -49,7 +49,7 @@ export function RemoteBackupBrowser(props: RemoteBackupBrowserProps) {
       <div className="backup-divider" />
 
       <div className="section-head">
-        <h3>{t('txt_backup_remote_title')}</h3>
+        <h2 className="section-heading">{t('txt_backup_remote_title')}</h2>
       </div>
 
       {!props.destinationIsSaved ? (

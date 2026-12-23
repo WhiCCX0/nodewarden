@@ -193,7 +193,8 @@
   border: 1px solid var(--line);
 }
 
-.settings-subcard h3 {
+.settings-subcard .section-heading,
+.settings-subcard .settings-submodule-heading {
   @apply mb-2.5 mt-0;
 }
 

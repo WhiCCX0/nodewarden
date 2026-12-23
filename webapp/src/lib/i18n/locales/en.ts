@@ -1515,6 +1515,7 @@ const en: Record<string, string> = {
 Object.assign(en, {
   "nav_password_security": "Password Security",
   "txt_password_security": "Password Security Check",
+  "txt_password_security_overview": "Security check overview",
   "txt_password_security_privacy": "Passwords are checked locally in your browser. Only an anonymous hash prefix is sent to the breach database.",
   "txt_check_password_security": "Start check",
   "txt_checking_password_security": "Checking",

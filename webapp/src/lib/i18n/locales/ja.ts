@@ -1512,6 +1512,7 @@ const ja: Record<string, string> = {
   "txt_nested_folder_help": "/ を使うとフォルダーを入れ子にできます（例: Work/Email）。先に親フォルダーを作成してください。フォルダー名を変更しても、サブフォルダーの名前は変わりません。",
   "nav_password_security": "パスワードの安全性",
   "txt_password_security": "パスワードの安全性チェック",
+  "txt_password_security_overview": "セキュリティチェックの概要",
   "txt_password_security_privacy": "パスワードはブラウザー内でローカルにチェックされます。漏洩データベースに送信されるのは匿名のハッシュの先頭部分のみです。",
   "txt_check_password_security": "チェックを開始",
   "txt_checking_password_security": "チェック中",

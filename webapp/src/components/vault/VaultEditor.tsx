@@ -348,7 +348,7 @@ export default function VaultEditor(props: VaultEditorProps) {
     <>
       <div className="card">
         <div className="section-head">
-          <h3 className="detail-title">{props.isCreating ? t('txt_new_type_header', { type: cipherTypeLabel(props.draft.type) }) : t('txt_edit_type_header', { type: cipherTypeLabel(props.draft.type) })}</h3>
+          <h2 className="detail-title">{props.isCreating ? t('txt_new_type_header', { type: cipherTypeLabel(props.draft.type) }) : t('txt_edit_type_header', { type: cipherTypeLabel(props.draft.type) })}</h2>
           <button type="button" className={`btn btn-secondary small ${props.draft.favorite ? 'star-on' : ''}`} onClick={() => props.onUpdateDraft({ favorite: !props.draft.favorite })}>
             {props.draft.favorite ? <Star size={14} className="btn-icon" /> : <StarOff size={14} className="btn-icon" />}
             {t('txt_favorite')}
@@ -394,7 +394,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 1 && (
         <div className="card">
-          <h4>{t('txt_login_credentials')}</h4>
+          <h3 className="card-heading">{t('txt_login_credentials')}</h3>
           <div className="field-grid">
             <label className="field">
               <span>{t('txt_username')}</span>
@@ -425,7 +425,7 @@ export default function VaultEditor(props: VaultEditorProps) {
             </div>
           </label>
           <div className="section-head">
-            <h4>{t('txt_websites')}</h4>
+            <h3 className="card-heading">{t('txt_websites')}</h3>
             <button type="button" className="btn btn-secondary small" onClick={addLoginUri}>
               <Plus size={14} className="btn-icon" /> {t('txt_add_website')}
             </button>
@@ -447,7 +447,7 @@ export default function VaultEditor(props: VaultEditorProps) {
           {props.draft.loginFido2Credentials.length > 0 && (
             <>
               <div className="section-head passkeys-section-head">
-                <h4>{t('txt_passkeys')}</h4>
+                <h3 className="card-heading">{t('txt_passkeys')}</h3>
               </div>
               <div className="attachment-list">
                 {props.draft.loginFido2Credentials.map((credential, index) => {
@@ -485,7 +485,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 3 && (
         <div className="card">
-          <h4>{t('txt_card_details')}</h4>
+          <h3 className="card-heading">{t('txt_card_details')}</h3>
           <div className="field-grid">
             <label className="field"><span>{t('txt_cardholder_name')}</span><input className="input" value={props.draft.cardholderName} onInput={(e) => props.onUpdateDraft({ cardholderName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field">
@@ -528,7 +528,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 4 && (
         <div className="card">
-          <h4>{t('txt_identity_details')}</h4>
+          <h3 className="card-heading">{t('txt_identity_details')}</h3>
           <div className="field-grid">
             <label className="field"><span>{t('txt_title')}</span><input className="input" value={props.draft.identTitle} onInput={(e) => props.onUpdateDraft({ identTitle: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_first_name')}</span><input className="input" value={props.draft.identFirstName} onInput={(e) => props.onUpdateDraft({ identFirstName: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -555,7 +555,7 @@ export default function VaultEditor(props: VaultEditorProps) {
       {props.draft.type === 5 && (
         <div className="card">
           <div className="section-head">
-            <h4>{t('txt_ssh_key')}</h4>
+            <h3 className="card-heading">{t('txt_ssh_key')}</h3>
             <button
               type="button"
               className="btn btn-secondary small"
@@ -592,7 +592,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 6 && (
         <div className="card">
-          <h4>{t('txt_bank_account_details')}</h4>
+          <h3 className="card-heading">{t('txt_bank_account_details')}</h3>
           <div className="field-grid">
             <label className="field"><span>{t('txt_bank_name')}</span><input className="input" value={props.draft.bankName} onInput={(e) => props.onUpdateDraft({ bankName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_name_on_account')}</span><input className="input" value={props.draft.bankNameOnAccount} onInput={(e) => props.onUpdateDraft({ bankNameOnAccount: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -610,7 +610,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 7 && (
         <div className="card">
-          <h4>{t('txt_drivers_license_details')}</h4>
+          <h3 className="card-heading">{t('txt_drivers_license_details')}</h3>
           <div className="field-grid">
             <label className="field"><span>{t('txt_first_name')}</span><input className="input" value={props.draft.licenseFirstName} onInput={(e) => props.onUpdateDraft({ licenseFirstName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_middle_name')}</span><input className="input" value={props.draft.licenseMiddleName} onInput={(e) => props.onUpdateDraft({ licenseMiddleName: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -629,7 +629,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       {props.draft.type === 8 && (
         <div className="card">
-          <h4>{t('txt_passport_details')}</h4>
+          <h3 className="card-heading">{t('txt_passport_details')}</h3>
           <div className="field-grid">
             <label className="field"><span>{t('txt_surname')}</span><input className="input" value={props.draft.passportSurname} onInput={(e) => props.onUpdateDraft({ passportSurname: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_given_name')}</span><input className="input" value={props.draft.passportGivenName} onInput={(e) => props.onUpdateDraft({ passportGivenName: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -650,7 +650,7 @@ export default function VaultEditor(props: VaultEditorProps) {
 
       <div className="card">
         <div className="section-head attachment-head">
-          <h4>{t('txt_attachments')}</h4>
+          <h3 className="card-heading">{t('txt_attachments')}</h3>
           <button
             type="button"
             className="btn btn-secondary small attachment-add-btn"
@@ -736,7 +736,7 @@ export default function VaultEditor(props: VaultEditorProps) {
       </div>
 
       <div className="card">
-        <h4>{t('txt_additional_options')}</h4>
+        <h3 className="card-heading">{t('txt_additional_options')}</h3>
         <label className="field">
           <span>{t('txt_notes')}</span>
           <textarea className="input textarea" value={props.draft.notes} onInput={(e) => props.onUpdateDraft({ notes: (e.currentTarget as HTMLTextAreaElement).value })} />
@@ -746,7 +746,7 @@ export default function VaultEditor(props: VaultEditorProps) {
           {t('txt_master_password_reprompt')}
         </label>
         <div className="section-head">
-          <h4>{t('txt_custom_fields')}</h4>
+          <h3 className="card-heading">{t('txt_custom_fields')}</h3>
           <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
             <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
           </button>
