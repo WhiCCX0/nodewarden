@@ -504,12 +504,67 @@ export async function getPasswordHint(email: string): Promise<{ masterPasswordHi
   return { masterPasswordHint: body.masterPasswordHint ?? null };
 }
 
-export function createAuthedFetch(getSession: () => SessionState | null, setSession: SessionSetter) {
+export interface AuthedFetchOptions {
+  maxAttempts?: number;
+  honorRetryAfter?: boolean;
+  defaultRetryAfterMs?: number;
+  minRetryAfterMs?: number;
+  maxRetryAfterMs?: number;
+  retryAfterJitterMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export const IMPORT_AUTHED_FETCH_OPTIONS: Readonly<AuthedFetchOptions> = {
+  maxAttempts: 4,
+  honorRetryAfter: true,
+  defaultRetryAfterMs: 5_000,
+  minRetryAfterMs: 1_000,
+  maxRetryAfterMs: 65_000,
+  retryAfterJitterMs: 500,
+};
+
+function parseRetryAfterDelayMs(
+  retryAfterHeader: string | null,
+  options: AuthedFetchOptions
+): number {
+  const defaultMs = options.defaultRetryAfterMs ?? 5_000;
+  const minMs = options.minRetryAfterMs ?? 1_000;
+  const maxMs = options.maxRetryAfterMs ?? 65_000;
+  const jitterMs = options.retryAfterJitterMs ?? 500;
+  const raw = String(retryAfterHeader || '').trim();
+  let retryAfterMs = defaultMs;
+  if (raw) {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds)) {
+      retryAfterMs = seconds > 0 ? Math.ceil(seconds * 1000) : minMs;
+    } else {
+      const retryAt = Date.parse(raw);
+      if (Number.isFinite(retryAt)) {
+        retryAfterMs = Math.max(minMs, retryAt - Date.now());
+      }
+    }
+  }
+  const baseDelayMs = Math.min(maxMs, Math.max(minMs, retryAfterMs));
+  const jitter = jitterMs > 0 ? Math.floor(Math.random() * jitterMs) : 0;
+  return baseDelayMs + jitter;
+}
+
+export function createAuthedFetch(
+  getSession: () => SessionState | null,
+  setSession: SessionSetter,
+  options: AuthedFetchOptions = {}
+) {
+  const maxAttempts = Math.max(1, options.maxAttempts ?? 3);
+  const honorRetryAfter = options.honorRetryAfter === true;
+  const sleep =
+    options.sleep ??
+    ((delayMs: number) => new Promise<void>((resolve) => globalThis.setTimeout(resolve, delayMs)));
+
   return async function authedFetch(input: string, init: RequestInit = {}): Promise<Response> {
     const retryableRequest = async (headers: Headers): Promise<Response> => {
-      const maxAttempts = 3;
       let lastError: unknown;
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        let retryAfterDelayMs: number | null = null;
         try {
           const response = await fetch(input, { ...init, headers });
           recordNodeWardenReachable();
@@ -520,6 +575,9 @@ export function createAuthedFetch(getSession: () => SessionState | null, setSess
           if (attempt === maxAttempts - 1) {
             return response;
           }
+          if (response.status === 429 && honorRetryAfter) {
+            retryAfterDelayMs = parseRetryAfterDelayMs(response.headers.get('Retry-After'), options);
+          }
         } catch (error) {
           lastError = error;
           if (attempt === maxAttempts - 1) {
@@ -527,8 +585,9 @@ export function createAuthedFetch(getSession: () => SessionState | null, setSess
             throw error;
           }
         }
-        const delayMs = 250 * (2 ** attempt) + Math.floor(Math.random() * 120);
-        await new Promise((resolve) => window.setTimeout(resolve, delayMs));
+        const delayMs =
+          retryAfterDelayMs ?? (250 * (2 ** attempt) + Math.floor(Math.random() * 120));
+        await sleep(delayMs);
       }
       throw lastError instanceof Error ? lastError : new Error('Request failed');
     };
@@ -573,6 +632,17 @@ export function createAuthedFetch(getSession: () => SessionState | null, setSess
     resp = await retryableRequest(retryHeaders);
     return resp;
   };
+}
+
+export function createImportAuthedFetch(
+  getSession: () => SessionState | null,
+  setSession: SessionSetter,
+  options: AuthedFetchOptions = {}
+) {
+  return createAuthedFetch(getSession, setSession, {
+    ...IMPORT_AUTHED_FETCH_OPTIONS,
+    ...options,
+  });
 }
 
 export async function getProfile(authedFetch: AuthedFetch): Promise<Profile> {

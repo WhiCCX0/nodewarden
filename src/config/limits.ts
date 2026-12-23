@@ -1,4 +1,4 @@
-﻿export const LIMITS = {
+export const LIMITS = {
   auth: {
     // Access token lifetime in seconds.
     // 访问令牌有效期（秒）。
@@ -40,6 +40,9 @@
     // Authenticated API request budget per user per minute (all reads & writes combined).
     // 认证 API 每用户每分钟请求配额（读写合计）。
     apiRequestsPerMinute: 200,
+    // Authenticated import and attachment upload budget per user per minute.
+    // 认证导入与附件上传每用户每分钟请求配额。
+    importRequestsPerMinute: 300,
     // Public (unauthenticated) request budget per IP per minute.
     // 公开（未认证）接口每 IP 每分钟请求配额。
     publicRequestsPerMinute: 60,
