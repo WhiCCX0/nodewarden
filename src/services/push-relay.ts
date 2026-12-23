@@ -3,8 +3,8 @@ import type { Env } from '../types';
 const PUSH_RELAY_URI = 'https://push.bitwarden.com';
 const PUSH_IDENTITY_URI = 'https://identity.bitwarden.com';
 const INSTALLATIONS_URI = 'https://api.bitwarden.com/installations';
-const PUSH_INSTALLATION_ID_KEY = 'push.installation.id';
-const PUSH_INSTALLATION_KEY_KEY = 'push.installation.key';
+export const PUSH_INSTALLATION_ID_KEY = 'push.installation.id';
+export const PUSH_INSTALLATION_KEY_KEY = 'push.installation.key';
 const PUSH_REQUEST_TIMEOUT_MS = 5000;
 
 interface CachedPushAccessToken {

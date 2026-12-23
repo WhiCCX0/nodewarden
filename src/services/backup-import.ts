@@ -1,7 +1,15 @@
 import type { Env, User } from '../types';
 import { KV_MAX_OBJECT_BYTES, deleteBlobObject, getAttachmentObjectKey, getBlobStorageKind, putBlobObject } from './blob-store';
 import { BACKUP_SETTINGS_CONFIG_KEY, normalizeImportedBackupSettingsValue } from './backup-config';
-import { YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY } from './yubico-config';
+import {
+  PUSH_INSTALLATION_ID_KEY,
+  PUSH_INSTALLATION_KEY_KEY,
+} from './push-relay';
+import {
+  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+  YUBICO_CLIENT_ID_CONFIG_KEY,
+  YUBICO_SECRET_KEY_CONFIG_KEY,
+} from './yubico-config';
 import {
   type BackupManifestAttachmentBlob,
   type BackupPayload,
@@ -22,6 +30,8 @@ import {
 // - Do not import users.api_key, even if an older backup contains it.
 // - Do not import, clear, or replace runtime authentication state such as
 //   devices, sessions, auth requests, or remembered 2FA device tokens.
+// - Do not import instance-scoped Yubico or push-relay service credentials from
+//   older backups; restored instances re-bootstrap them automatically.
 type SqlRow = Record<string, string | number | null>;
 type BackupTableName =
   | 'config'
@@ -270,13 +280,21 @@ function upsertConfigRow(rows: SqlRow[], key: string, value: string): SqlRow[] {
   return nextRows;
 }
 
+const EXCLUDED_IMPORT_CONFIG_KEYS = new Set<string>([
+  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+  YUBICO_CLIENT_ID_CONFIG_KEY,
+  YUBICO_SECRET_KEY_CONFIG_KEY,
+  PUSH_INSTALLATION_ID_KEY,
+  PUSH_INSTALLATION_KEY_KEY,
+]);
+
 async function prepareImportedConfigRows(
   env: Env,
   configRows: SqlRow[],
   userRows: SqlRow[]
 ): Promise<SqlRow[]> {
   let nextConfigRows = cloneRows(configRows || []).filter(
-    (row) => String(row.key || '').trim() !== YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY
+    (row) => !EXCLUDED_IMPORT_CONFIG_KEYS.has(String(row.key || '').trim())
   );
   const rawBackupSettings = nextConfigRows.find((row) => String(row.key || '').trim() === BACKUP_SETTINGS_CONFIG_KEY);
   const normalizedBackupSettings = await normalizeImportedBackupSettingsValue(
