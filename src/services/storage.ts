@@ -155,6 +155,7 @@ import {
   getAccountPasskeyCredentialByCredentialId as findStoredAccountPasskeyCredentialByCredentialId,
   getAccountPasskeyCredentialById as findStoredAccountPasskeyCredentialById,
   listAccountPasskeyCredentialsByUserId as listStoredAccountPasskeyCredentialsByUserId,
+  listAccountPasskeyUserIdsByPurpose as listStoredAccountPasskeyUserIdsByPurpose,
   saveAccountPasskeyChallenge as saveStoredAccountPasskeyChallenge,
   saveAccountPasskeyCredential as saveStoredAccountPasskeyCredential,
   updateAccountPasskeyCounter as updateStoredAccountPasskeyCounter,
@@ -437,6 +438,12 @@ export class StorageService {
     purpose: AccountPasskeyCredential['purpose'] = 'login'
   ): Promise<number> {
     return countStoredAccountPasskeyCredentialsByUserId(this.db, userId, purpose);
+  }
+
+  async getAccountPasskeyUserIdsByPurpose(
+    purpose: AccountPasskeyCredential['purpose'] = 'login'
+  ): Promise<string[]> {
+    return listStoredAccountPasskeyUserIdsByPurpose(this.db, purpose);
   }
 
   async updateAccountPasskeyCounter(

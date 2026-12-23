@@ -3,6 +3,12 @@ import type { AccountPasskeyChallenge, AccountPasskeyChallengeScope, AccountPass
 type SafeBindFn = (stmt: D1PreparedStatement, ...values: any[]) => D1PreparedStatement;
 
 let accountPasskeySchemaReady = false;
+let accountPasskeySchemaPromise: Promise<void> | null = null;
+
+export function resetAccountPasskeySchemaCacheForTests(): void {
+  accountPasskeySchemaReady = false;
+  accountPasskeySchemaPromise = null;
+}
 
 const ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS = [
   { name: 'id', sql: 'id TEXT' },
@@ -39,52 +45,59 @@ async function tableColumns(db: D1Database, tableName: 'webauthn_credentials' | 
 
 async function ensureAccountPasskeySchema(db: D1Database): Promise<void> {
   if (accountPasskeySchemaReady) return;
+  if (accountPasskeySchemaPromise) return accountPasskeySchemaPromise;
 
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS webauthn_credentials (' +
-        "id TEXT PRIMARY KEY, user_id TEXT NOT NULL, purpose TEXT NOT NULL DEFAULT 'login', name TEXT NOT NULL, public_key TEXT NOT NULL, credential_id TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, " +
-        'type TEXT, aa_guid TEXT, transports TEXT, encrypted_user_key TEXT, encrypted_public_key TEXT, encrypted_private_key TEXT, supports_prf INTEGER NOT NULL DEFAULT 0, ' +
-        'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, ' +
-        'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)'
-    )
-    .run();
-  let credentialColumns = await tableColumns(db, 'webauthn_credentials');
-  for (const column of ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS) {
-    if (!credentialColumns.has(column.name)) {
-      await db.prepare(`ALTER TABLE webauthn_credentials ADD COLUMN ${column.sql}`).run();
-    }
-  }
-  credentialColumns = await tableColumns(db, 'webauthn_credentials');
-  if (!credentialColumns.has('credential_id')) {
-    throw new Error('webauthn_credentials schema is missing credential_id');
-  }
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_id ON webauthn_credentials(id)').run();
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_credential_id ON webauthn_credentials(credential_id)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user ON webauthn_credentials(user_id)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user_updated ON webauthn_credentials(user_id, updated_at)').run();
-
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS webauthn_challenges (' +
-        'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
-    )
-    .run();
-  const challengeColumns = await tableColumns(db, 'webauthn_challenges');
-  const challengeSchemaComplete = ACCOUNT_PASSKEY_CHALLENGE_COLUMNS.every((column) => challengeColumns.has(column));
-  if (!challengeSchemaComplete) {
-    await db.prepare('DROP TABLE IF EXISTS webauthn_challenges').run();
+  accountPasskeySchemaPromise = (async () => {
     await db
       .prepare(
-        'CREATE TABLE webauthn_challenges (' +
+        'CREATE TABLE IF NOT EXISTS webauthn_credentials (' +
+          "id TEXT PRIMARY KEY, user_id TEXT NOT NULL, purpose TEXT NOT NULL DEFAULT 'login', name TEXT NOT NULL, public_key TEXT NOT NULL, credential_id TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, " +
+          'type TEXT, aa_guid TEXT, transports TEXT, encrypted_user_key TEXT, encrypted_public_key TEXT, encrypted_private_key TEXT, supports_prf INTEGER NOT NULL DEFAULT 0, ' +
+          'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, ' +
+          'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)'
+      )
+      .run();
+    let credentialColumns = await tableColumns(db, 'webauthn_credentials');
+    for (const column of ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS) {
+      if (!credentialColumns.has(column.name)) {
+        await db.prepare(`ALTER TABLE webauthn_credentials ADD COLUMN ${column.sql}`).run();
+      }
+    }
+    credentialColumns = await tableColumns(db, 'webauthn_credentials');
+    if (!credentialColumns.has('credential_id')) {
+      throw new Error('webauthn_credentials schema is missing credential_id');
+    }
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_id ON webauthn_credentials(id)').run();
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_credential_id ON webauthn_credentials(credential_id)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user ON webauthn_credentials(user_id)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user_updated ON webauthn_credentials(user_id, updated_at)').run();
+
+    await db
+      .prepare(
+        'CREATE TABLE IF NOT EXISTS webauthn_challenges (' +
           'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
       )
       .run();
-  }
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_expires ON webauthn_challenges(expires_at)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_scope ON webauthn_challenges(user_id, scope)').run();
+    const challengeColumns = await tableColumns(db, 'webauthn_challenges');
+    const challengeSchemaComplete = ACCOUNT_PASSKEY_CHALLENGE_COLUMNS.every((column) => challengeColumns.has(column));
+    if (!challengeSchemaComplete) {
+      await db.prepare('DROP TABLE IF EXISTS webauthn_challenges').run();
+      await db
+        .prepare(
+          'CREATE TABLE webauthn_challenges (' +
+            'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
+        )
+        .run();
+    }
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_expires ON webauthn_challenges(expires_at)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_scope ON webauthn_challenges(user_id, scope)').run();
 
-  accountPasskeySchemaReady = true;
+    accountPasskeySchemaReady = true;
+  })().finally(() => {
+    accountPasskeySchemaPromise = null;
+  });
+
+  return accountPasskeySchemaPromise;
 }
 
 function parseTransports(value: string | null): string[] | null {
@@ -239,6 +252,20 @@ export async function countAccountPasskeyCredentialsByUserId(
     .bind(userId, purpose)
     .first<{ count: number }>();
   return Number(row?.count || 0);
+}
+
+export async function listAccountPasskeyUserIdsByPurpose(
+  db: D1Database,
+  purpose: AccountPasskeyCredential['purpose'] = 'login'
+): Promise<string[]> {
+  await ensureAccountPasskeySchema(db);
+  const rows = await db
+    .prepare('SELECT DISTINCT user_id FROM webauthn_credentials WHERE purpose = ?')
+    .bind(purpose)
+    .all<{ user_id: string }>();
+  return (rows.results || [])
+    .map((row) => String(row.user_id || '').trim())
+    .filter(Boolean);
 }
 
 export async function updateAccountPasskeyCounter(
