@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, KeyRound, LogIn, LogOut, Unlock, UserPlus } from 'lucide-preact';
+import { AlertTriangle, ArrowLeft, KeyRound, LogIn, LogOut, Unlock, UserPlus } from 'lucide-preact';
 import NetworkStatusBadge from '@/components/NetworkStatusBadge';
+import PasswordVisibilityToggle from '@/components/PasswordVisibilityToggle';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
 import { t } from '@/lib/i18n';
 import { getCurrentNetworkStatus, subscribeNetworkStatus, type NetworkStatus } from '@/lib/network-status';
@@ -76,9 +77,7 @@ function PasswordField(props: {
           autoComplete={props.autoComplete}
           placeholder={props.placeholder}
         />
-        <button type="button" className="eye-btn" onClick={() => setShow((v) => !v)}>
-          {show ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
+        <PasswordVisibilityToggle visible={show} onToggle={() => setShow((v) => !v)} />
       </div>
     </label>
   );

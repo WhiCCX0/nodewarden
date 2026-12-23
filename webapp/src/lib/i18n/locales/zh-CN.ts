@@ -1494,7 +1494,11 @@ Object.assign(zhCN, {
   "txt_open_vault": "打开密码库",
   "txt_check_password_breach": "检查泄露",
   "txt_password_not_found_in_breaches": "未在泄露密码库中发现",
-  "txt_password_security_check_failed": "无法完成泄露检查。"
+  "txt_password_security_check_failed": "无法完成泄露检查。",
+  "txt_show_password": "显示密码",
+  "txt_hide_password": "隐藏密码",
+  "txt_remove_password": "移除密码",
+  "txt_close_notification": "关闭通知"
 });
 
 export default zhCN;

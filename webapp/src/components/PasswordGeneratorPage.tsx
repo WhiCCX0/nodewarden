@@ -147,7 +147,15 @@ export default function PasswordGeneratorPage() {
           {settings.mode !== 'sshKey' && <div className="generator-meta-row">
             {strength > 0 ? (
               <>
-                <div className="generator-strength" aria-label={`${t('txt_password_strength')}: ${strengthLabel}`}>
+                <div
+                  className="generator-strength"
+                  role="meter"
+                  aria-label={t('txt_password_strength')}
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={strength}
+                  aria-valuetext={strengthLabel}
+                >
                   {[1, 2, 3, 4].map((level) => <span key={level} className={level <= strength ? `active level-${strength}` : ''} />)}
                 </div>
                 <span><ShieldCheck size={15} /> {strengthLabel}</span>

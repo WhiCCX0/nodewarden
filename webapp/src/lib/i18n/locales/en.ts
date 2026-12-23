@@ -1544,7 +1544,11 @@ Object.assign(en, {
   "txt_open_vault": "Open vault",
   "txt_check_password_breach": "Check breach",
   "txt_password_not_found_in_breaches": "Not found in the breach database",
-  "txt_password_security_check_failed": "The breach check could not be completed."
+  "txt_password_security_check_failed": "The breach check could not be completed.",
+  "txt_show_password": "Show password",
+  "txt_hide_password": "Hide password",
+  "txt_remove_password": "Remove password",
+  "txt_close_notification": "Close notification"
 });
 
 export default en;

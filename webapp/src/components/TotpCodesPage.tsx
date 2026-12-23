@@ -5,6 +5,7 @@ import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
 import { t } from '@/lib/i18n';
 import type { Cipher } from '@/lib/types';
 import LoadingState from '@/components/LoadingState';
+import TotpTimerRing from '@/components/TotpTimerRing';
 import WebsiteIcon from '@/components/vault/WebsiteIcon';
 import { formatTotp, isCipherVisibleInNormalVault } from '@/components/vault/vault-page-helpers';
 
@@ -14,8 +15,6 @@ interface TotpCodesPageProps {
   onNotify: (type: 'success' | 'error', text: string) => void;
 }
 
-const TOTP_RING_RADIUS = 14;
-const TOTP_RING_CIRCUMFERENCE = 2 * Math.PI * TOTP_RING_RADIUS;
 const TOTP_REFRESH_BATCH_SIZE = 16;
 
 function TotpListIcon({ cipher }: { cipher: Cipher }) {
@@ -31,8 +30,6 @@ interface TotpRowProps {
 function TotpRow(props: TotpRowProps) {
   const name = props.cipher.decName || props.cipher.name || t('txt_no_name');
   const username = props.cipher.login?.decUsername || '';
-  const period = Math.max(1, props.live?.period || 30);
-  const progress = props.live ? Math.max(0, Math.min(period, props.live.remain)) / period : 0;
 
   return (
     <div className="totp-code-row">
@@ -47,29 +44,7 @@ function TotpRow(props: TotpRowProps) {
       </div>
       <div className="totp-code-main">
         <strong>{props.live ? formatTotp(props.live.code) : t('txt_text_3')}</strong>
-        <div
-          className="totp-timer"
-          title={t('txt_refresh_in_seconds_s', { seconds: props.live ? props.live.remain : 0 })}
-          aria-label={t('txt_refresh_in_seconds_s', { seconds: props.live ? props.live.remain : 0 })}
-        >
-          <svg viewBox="0 0 36 36" className="totp-ring" role="presentation" aria-hidden="true">
-            <circle className="totp-ring-track" cx="18" cy="18" r={TOTP_RING_RADIUS} />
-            <circle
-              className="totp-ring-progress"
-              cx="18"
-              cy="18"
-              r={TOTP_RING_RADIUS}
-              style={{
-                strokeDasharray: `${TOTP_RING_CIRCUMFERENCE} ${TOTP_RING_CIRCUMFERENCE}`,
-                strokeDashoffset: String(
-                  TOTP_RING_CIRCUMFERENCE -
-                    TOTP_RING_CIRCUMFERENCE * progress
-                ),
-              }}
-            />
-          </svg>
-          <span className="totp-timer-value">{props.live ? props.live.remain : 0}</span>
-        </div>
+        <TotpTimerRing live={props.live} />
         <button type="button" className="btn btn-secondary small totp-copy-btn" onClick={() => props.onCopy(props.live?.code || '')} aria-label={t('txt_copy')}>
           <Clipboard size={14} className="btn-icon" />
         </button>

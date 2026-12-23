@@ -134,11 +134,11 @@ export function CardBrandIcon({ brand }: { brand?: string | null }) {
   const label = display || t('txt_card');
   const logoSlug = CARD_BRAND_LOGO_SLUGS[display as CardBrand];
   return (
-    <span className={`card-brand-icon card-brand-${key}`} aria-label={label} title={label}>
+    <span className={`card-brand-icon card-brand-${key}`} role="img" aria-label={label} title={label}>
       {logoSlug ? (
         <img src={`/payment-logos/cards/${logoSlug}.svg`} alt="" loading="lazy" decoding="async" />
       ) : (
-        <CreditCard size={18} />
+        <CreditCard size={18} aria-hidden="true" />
       )}
     </span>
   );

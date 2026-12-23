@@ -402,7 +402,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
           )}
         </div>
         {props.isMobileLayout && (
-          <div className="mobile-vault-filter-row" aria-label={t('txt_filter')}>
+          <div className="mobile-vault-filter-row" role="group" aria-label={t('txt_filter')}>
             {renderMobileFilterMenu('menu', t('txt_menu'), menuFilterSelected, <LayoutGrid size={14} />, menuFilterOptions)}
             {renderMobileFilterMenu('type', t('txt_type'), typeFilterSelected, <Globe size={14} />, typeMobileFilterOptions)}
             {renderMobileFilterMenu('folder', t('txt_folder'), folderFilterSelected, <FolderIcon size={14} />, folderMobileFilterOptions)}
