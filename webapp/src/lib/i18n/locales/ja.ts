@@ -1541,7 +1541,11 @@ const ja: Record<string, string> = {
   "txt_open_vault": "保管庫を開く",
   "txt_check_password_breach": "漏洩をチェック",
   "txt_password_not_found_in_breaches": "漏洩データベースには見つかりませんでした",
-  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。"
+  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。",
+  "txt_skip_to_main_content": "メインコンテンツへスキップ",
+  "txt_primary_navigation": "メインナビゲーション",
+  "txt_vault_filters": "保管庫フィルター",
+  "txt_send_filters": "Send フィルター"
 };
 
 export default ja;

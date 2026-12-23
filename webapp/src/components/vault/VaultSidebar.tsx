@@ -124,7 +124,10 @@ export default function VaultSidebar(props: VaultSidebarProps) {
   }
 
   return (
-    <aside className={`sidebar ${props.isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${props.isMobileLayout && props.mobileSidebarOpen ? 'open' : ''}`}>
+    <aside
+      className={`sidebar ${props.isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${props.isMobileLayout && props.mobileSidebarOpen ? 'open' : ''}`}
+      aria-label={t('txt_vault_filters')}
+    >
       {props.isMobileLayout && (
         <div className="mobile-sidebar-head">
           <div className="mobile-sidebar-title">{t('txt_folders')}</div>

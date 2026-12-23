@@ -1466,5 +1466,6 @@ Object.assign(fi, {
 Object.assign(fi, { "txt_password_security_last_checked": "Tarkistettu viimeksi: {value}" });
 Object.assign(fi, { "txt_no_password_risks_in_filter": "Tässä luokassa ei ole salasanojen riskejä" });
 Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(fi, {"txt_skip_to_main_content":"Siirry pääsisältöön","txt_primary_navigation":"Päänavigaatio","txt_vault_filters":"Holvin suodattimet","txt_send_filters":"Send-suodattimet"});
 
 export default fi;

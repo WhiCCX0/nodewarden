@@ -1466,5 +1466,6 @@ Object.assign(sv, {
 Object.assign(sv, { "txt_password_security_last_checked": "Senast kontrollerad: {value}" });
 Object.assign(sv, { "txt_no_password_risks_in_filter": "Inga lösenordsrisker i denna kategori" });
 Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(sv, {"txt_skip_to_main_content":"Hoppa till huvudinnehållet","txt_primary_navigation":"Huvudnavigering","txt_vault_filters":"Valvfilter","txt_send_filters":"Send-filter"});
 
 export default sv;

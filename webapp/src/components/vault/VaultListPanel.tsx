@@ -1,7 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { memo } from 'preact/compat';
-import { createPortal } from 'preact/compat';
 import {
   Archive,
   ArrowUpDown,
@@ -409,8 +408,8 @@ export default function VaultListPanel(props: VaultListPanelProps) {
           </div>
         )}
       </div>
-      {!props.selectedCount && props.isMobileLayout && props.sidebarFilter.kind !== 'duplicates' && typeof document !== 'undefined' && props.mobileFabVisible
-        ? createPortal(createMenu, document.body)
+      {!props.selectedCount && props.isMobileLayout && props.sidebarFilter.kind !== 'duplicates' && props.mobileFabVisible
+        ? createMenu
         : null}
       <div className="list-panel" ref={props.listPanelRef} onScroll={(event) => props.onScroll((event.currentTarget as HTMLDivElement).scrollTop)}>
         {props.loading && !props.filteredCiphers.length && <LoadingState lines={7} compact />}

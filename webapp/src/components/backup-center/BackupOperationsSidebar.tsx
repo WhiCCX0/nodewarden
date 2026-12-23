@@ -46,9 +46,9 @@ export function BackupOperationsSidebar(props: BackupOperationsSidebarProps) {
   }, [recommendationsTouched]);
 
   return (
-    <aside className="backup-operations-sidebar">
+    <aside className="backup-operations-sidebar" aria-labelledby="backup-operations-heading">
       <div className="section-head">
-        <h3>{t('txt_backup_manual')}</h3>
+        <h3 id="backup-operations-heading">{t('txt_backup_manual')}</h3>
       </div>
       <div className="backup-actions-stack">
         <button type="button" className="btn btn-primary" disabled={props.disableWhileBusy} onClick={props.onExport}>
