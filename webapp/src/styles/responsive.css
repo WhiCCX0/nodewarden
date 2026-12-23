@@ -56,10 +56,6 @@
   .standalone-title-row {
     padding-inline: 68px;
   }
-
-  .standalone-footer {
-    @apply text-xs leading-[1.4];
-  }
 }
 
 @media (max-width: 1180px) {
@@ -336,6 +332,8 @@
 
   .mobile-sidebar-sheet .folder-delete-btn {
     @apply h-[42px] w-7 rounded-lg;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
   }
 
   .list-col {
@@ -481,10 +479,6 @@
 
   .list-item {
     @apply rounded-[14px] py-2 px-3;
-  }
-
-  .row-check {
-    @apply h-[18px] w-[18px];
   }
 
   .vault-grid.mobile-panel-detail .sidebar,
@@ -1360,11 +1354,7 @@
 
   .backup-option-label {
     font-size: 14px;
-  }
-
-  .backup-option-label input[type='checkbox'] {
-    width: 19px;
-    height: 19px;
+    min-height: var(--target-min);
   }
 
   .backup-browser-path,

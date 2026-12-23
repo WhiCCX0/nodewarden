@@ -267,7 +267,9 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .auth-link-btn {
-  @apply cursor-pointer border-0 bg-transparent p-0 transition;
+  @apply inline-flex cursor-pointer items-center rounded-sm border-0 bg-transparent px-0 py-1 transition;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   font-size: var(--font-xs);
   font-weight: 600;
   letter-spacing: var(--tracking-wide);
@@ -284,4 +286,29 @@ input[type='file'].input::file-selector-button:hover {
 .auth-link-btn:disabled {
   @apply cursor-not-allowed no-underline;
   color: var(--muted);
+}
+
+.checkbox-hit-target {
+  @apply relative z-[2] inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+
+.checkbox-hit-target input[type='checkbox'] {
+  @apply m-0;
+}
+
+.checkbox-hit-target:has(input[type='checkbox']:disabled) {
+  cursor: not-allowed;
+}
+
+.checkbox-hit-target:has(input[type='checkbox']:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--primary) 65%, transparent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.checkbox-hit-target input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

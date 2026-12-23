@@ -401,3 +401,20 @@
   background: color-mix(in srgb, var(--primary) 12%, var(--panel));
   border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
 }
+
+:root[data-theme='dark'] .checkbox-hit-target:has(input[type='checkbox']:focus-visible),
+:root[data-theme='dark'] .backup-help-trigger:focus-visible,
+:root[data-theme='dark'] .folder-add-btn:focus-visible,
+:root[data-theme='dark'] .folder-toggle-btn:focus-visible,
+:root[data-theme='dark'] .folder-delete-btn:focus-visible,
+:root[data-theme='dark'] .folder-edit-btn:focus-visible,
+:root[data-theme='dark'] .folder-sort-btn:focus-visible,
+:root[data-theme='dark'] .search-clear-btn:focus-visible,
+:root[data-theme='dark'] .backup-interval-preset:focus-visible,
+:root[data-theme='dark'] .backup-browser-entry:focus-visible,
+:root[data-theme='dark'] .auth-link-btn:focus-visible,
+:root[data-theme='dark'] .standalone-footer a:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 75%, transparent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent);
+}

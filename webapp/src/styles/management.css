@@ -92,6 +92,8 @@
 
 .backup-option-label {
   @apply m-0 inline-flex cursor-pointer items-center gap-2 text-[15px] font-bold;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   color: #0f172a;
 }
 
@@ -104,7 +106,9 @@
 }
 
 .backup-help-trigger {
-  @apply inline-flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-[13px] font-extrabold leading-none;
+  @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-[13px] font-extrabold leading-none;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: 1px solid #bfd1f3;
   background: #eef4ff;
   color: var(--primary-hover);
@@ -115,6 +119,10 @@
   border-color: #7ea4ef;
   background: #e1ecff;
   outline: none;
+}
+
+.backup-help-trigger:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
 }
 
 .backup-help-bubble {
@@ -311,7 +319,9 @@
 }
 
 .backup-interval-preset {
-  @apply h-[22px] cursor-pointer rounded-full text-xs font-bold;
+  @apply inline-flex cursor-pointer items-center justify-center rounded-full text-xs font-bold;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   border: 1px solid #cdd7e6;
   background: #f8fafc;
   color: #475569;
@@ -426,7 +436,9 @@
 .backup-browser-entry {
   @apply inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-start;
   color: #0f172a;
-  min-width: 0;
+  max-width: 100%;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
 }
 
 .backup-browser-entry.file {

@@ -348,7 +348,7 @@ export default function SendsPage(props: SendsPageProps) {
               className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id ? 'active' : ''}`}
               onClick={(event) => {
                 const target = event.target as HTMLElement;
-                if (target.closest('.row-check')) return;
+                if (target.closest('.row-check, .checkbox-hit-target')) return;
                 setSelectedId(send.id);
                 setIsEditing(false);
                 setIsCreating(false);
@@ -357,18 +357,20 @@ export default function SendsPage(props: SendsPageProps) {
                 setMobileSidebarOpen(false);
               }}
             >
-              <input
-                type="checkbox"
-                className="row-check"
-                checked={!!selectedMap[send.id]}
-                onClick={(event) => event.stopPropagation()}
-                onInput={(e) =>
-                  setSelectedMap((prev) => ({
-                    ...prev,
-                    [send.id]: (e.currentTarget as HTMLInputElement).checked,
-                  }))
-                }
-              />
+              <label className="checkbox-hit-target" onClick={(event) => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  className="row-check"
+                  checked={!!selectedMap[send.id]}
+                  onClick={(event) => event.stopPropagation()}
+                  onInput={(e) =>
+                    setSelectedMap((prev) => ({
+                      ...prev,
+                      [send.id]: (e.currentTarget as HTMLInputElement).checked,
+                    }))
+                  }
+                />
+              </label>
               <button
                 type="button"
                 className="row-main"
