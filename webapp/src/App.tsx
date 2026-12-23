@@ -11,6 +11,7 @@ import RecoverTwoFactorPage from '@/components/RecoverTwoFactorPage';
 import JwtWarningPage from '@/components/JwtWarningPage';
 import {
   createAuthedFetch,
+  createImportAuthedFetch,
   deriveLoginHash,
   getAuthorizedDevices,
   clearProfileSnapshot,
@@ -443,12 +444,18 @@ export default function App() {
     [session]
   );
   const importAuthedFetch = useMemo(
-    () => async (input: string, init?: RequestInit) => {
-      const headers = new Headers(init?.headers || {});
-      headers.set('X-NodeWarden-Import', '1');
-      return authedFetch(input, { ...init, headers });
-    },
-    [authedFetch]
+    () =>
+      createImportAuthedFetch(
+        () => session,
+        (next) => {
+          setSession(next);
+          if (!next) {
+            setProfile(null);
+            setPhase('login');
+          }
+        }
+      ),
+    [session]
   );
   const vaultCacheKey = String(profile?.id || session?.email || '').trim();
   const backupActions = useBackupActions({

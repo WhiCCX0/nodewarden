@@ -263,6 +263,8 @@ CREATE TABLE IF NOT EXISTS webauthn_credentials (
   updated_at TEXT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_id
+  ON webauthn_credentials(id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_credential_id
   ON webauthn_credentials(credential_id);
 CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user

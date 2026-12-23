@@ -48,20 +48,12 @@ import { AuthService } from '../services/auth';
 import { auditRequestMetadata, writeAuditEvent } from '../services/audit-events';
 import { getBlobObject } from '../services/blob-store';
 import { notifyUserBackupProgress, notifyUserBackupRestoreProgress } from '../durable/notifications-hub';
-import { getMultipartRequestMaxBytes } from '../utils/direct-upload';
+import { parseBoundedMultipartFormData } from '../utils/direct-upload';
 import { verifyPasskeyUserVerificationToken } from '../utils/user-verification-token';
 import { unzipSync } from 'fflate';
 
 function isAdmin(user: User): boolean {
   return user.role === 'admin' && user.status === 'active';
-}
-
-function parseRequestContentLength(request: Request): number | null {
-  const raw = request.headers.get('content-length');
-  if (!raw) return null;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) return null;
-  return Math.floor(value);
 }
 
 async function requireBackupUserVerification(actorUser: User, masterPasswordHash: string, env: Env): Promise<Response | null> {
@@ -1289,17 +1281,16 @@ export async function handleAdminImportBackup(request: Request, env: Env, actorU
   if (!contentType.includes('multipart/form-data')) {
     return errorResponse('Content-Type must be multipart/form-data', 400);
   }
-  const declaredSize = parseRequestContentLength(request);
-  if (declaredSize !== null && declaredSize > getMultipartRequestMaxBytes(MAX_BACKUP_ARCHIVE_BYTES)) {
-    return errorResponse(`Backup file too large. Maximum size is ${Math.floor(MAX_BACKUP_ARCHIVE_BYTES / (1024 * 1024))}MB`, 413);
+  const tooLargeMessage = `Backup file too large. Maximum size is ${Math.floor(MAX_BACKUP_ARCHIVE_BYTES / (1024 * 1024))}MB`;
+  const parsedFormData = await parseBoundedMultipartFormData(request, {
+    maxFileSize: MAX_BACKUP_ARCHIVE_BYTES,
+    tooLargeMessage,
+    invalidFormDataMessage: 'Content-Type must be multipart/form-data',
+  });
+  if (parsedFormData instanceof Response) {
+    return parsedFormData;
   }
-
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return errorResponse('Content-Type must be multipart/form-data', 400);
-  }
+  const formData = parsedFormData;
 
   const file = formData.get('file');
   if (!file || typeof file !== 'object' || !('arrayBuffer' in file)) {

@@ -544,19 +544,15 @@ export async function handleUpdateDeviceTrust(
     normalizeIdentifier(request.headers.get('Device-Identifier')) ||
     normalizeIdentifier(request.headers.get('X-Device-Identifier'));
 
-  const updates: Array<{
+  const targets: Array<{
     deviceIdentifier: string;
-    keys: {
-      encryptedUserKey?: string | null;
-      encryptedPublicKey?: string | null;
-      encryptedPrivateKey?: string | null;
-    };
+    payload: any;
   }> = [];
 
   if (currentDeviceIdentifier && body?.currentDevice) {
-    updates.push({
+    targets.push({
       deviceIdentifier: currentDeviceIdentifier,
-      keys: parseKeysBody(body.currentDevice, await storage.getDevice(userId, currentDeviceIdentifier) || undefined),
+      payload: body.currentDevice,
     });
   }
 
@@ -564,20 +560,29 @@ export async function handleUpdateDeviceTrust(
     for (const item of body.otherDevices) {
       const deviceIdentifier = normalizeIdentifier(item?.deviceId);
       if (!deviceIdentifier) continue;
-      updates.push({
+      targets.push({
         deviceIdentifier,
-        keys: parseKeysBody(item, await storage.getDevice(userId, deviceIdentifier) || undefined),
+        payload: item,
       });
     }
   }
 
-  let updatedCount = 0;
-  for (const update of updates) {
-    const ok = await storage.updateDeviceKeys(userId, update.deviceIdentifier, update.keys);
-    if (ok) updatedCount++;
+  if (!targets.length) {
+    return jsonResponse({ success: true, updated: 0 });
   }
 
-  return jsonResponse({ success: true, updated: updatedCount });
+  const existingDevices = await storage.getDevicesByIdentifiers(
+    userId,
+    targets.map((target) => target.deviceIdentifier)
+  );
+
+  const updates = targets.map((target) => ({
+    deviceIdentifier: target.deviceIdentifier,
+    keys: parseKeysBody(target.payload, existingDevices.get(target.deviceIdentifier)),
+  }));
+
+  const updated = await storage.updateDeviceKeysBatch(userId, updates);
+  return jsonResponse({ success: true, updated });
 }
 
 // POST /api/devices/untrust
@@ -590,10 +595,7 @@ export async function handleUntrustDevices(
   const storage = new StorageService(env.DB);
   const devices = Array.isArray(body?.devices) ? body.devices.map((id: unknown) => normalizeIdentifier(String(id))) : [];
   const removed = await storage.clearDeviceKeys(userId, devices);
-  for (const deviceIdentifier of devices) {
-    if (!deviceIdentifier) continue;
-    await storage.deleteTrustedTwoFactorTokensByDevice(userId, deviceIdentifier);
-  }
+  await storage.deleteTrustedTwoFactorTokensByDevices(userId, devices);
   await writeAuditEvent(storage, {
     actorUserId: userId,
     action: 'device.trust.revoke_batch',

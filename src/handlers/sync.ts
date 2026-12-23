@@ -1,4 +1,4 @@
-import { Env, SyncResponse, CipherResponse, FolderResponse, ProfileResponse } from '../types';
+import { Env, SyncResponse, CipherResponse, FolderResponse, ProfileResponse, User } from '../types';
 import { StorageService } from '../services/storage';
 import { errorResponse } from '../utils/response';
 import { cipherToResponse, isCipherResponseSyncCompatible, shouldPreserveRepairableCipherUris } from './ciphers';
@@ -46,7 +46,12 @@ async function writeSyncCache(cacheRequest: Request, response: Response): Promis
 }
 
 // GET /api/sync
-export async function handleSync(request: Request, env: Env, userId: string): Promise<Response> {
+export async function handleSync(
+  request: Request,
+  env: Env,
+  userId: string,
+  currentUser?: User | null
+): Promise<Response> {
   const storage = new StorageService(env.DB);
   const url = new URL(request.url);
   const excludeDomainsParam = url.searchParams.get('excludeDomains');
@@ -55,7 +60,9 @@ export async function handleSync(request: Request, env: Env, userId: string): Pr
   const excludeSends = excludeSendsParam !== null && /^(1|true|yes)$/i.test(excludeSendsParam);
   const preserveRepairableUris = shouldPreserveRepairableCipherUris(request);
 
-  const user = await storage.getUserById(userId);
+  const user = currentUser && currentUser.id === userId
+    ? currentUser
+    : await storage.getUserById(userId);
   if (!user) {
     return errorResponse('User not found', 404);
   }

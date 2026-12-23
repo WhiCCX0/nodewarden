@@ -2,7 +2,7 @@ import type { AccountPasskeyChallenge, AccountPasskeyChallengeScope, AccountPass
 
 type SafeBindFn = (stmt: D1PreparedStatement, ...values: any[]) => D1PreparedStatement;
 
-let accountPasskeySchemaReady = false;
+let accountPasskeySchemaPromise: Promise<void> | null = null;
 
 const ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS = [
   { name: 'id', sql: 'id TEXT' },
@@ -37,54 +37,90 @@ async function tableColumns(db: D1Database, tableName: 'webauthn_credentials' | 
   return new Set((result.results || []).map((row) => String(row.name || '').trim()).filter(Boolean));
 }
 
+function isMissingPasskeySchemaError(error: unknown): boolean {
+  const parts = [error instanceof Error ? error.message : String(error)];
+  if (error instanceof Error && error.cause !== undefined) {
+    parts.push(error.cause instanceof Error ? error.cause.message : String(error.cause));
+  }
+  const msg = parts.join(' ').toLowerCase();
+  return (
+    msg.includes('no such table') ||
+    msg.includes('no such column') ||
+    msg.includes('has no column named')
+  );
+}
+
 async function ensureAccountPasskeySchema(db: D1Database): Promise<void> {
-  if (accountPasskeySchemaReady) return;
+  if (!accountPasskeySchemaPromise) {
+    accountPasskeySchemaPromise = (async () => {
+      await db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS webauthn_credentials (' +
+            "id TEXT PRIMARY KEY, user_id TEXT NOT NULL, purpose TEXT NOT NULL DEFAULT 'login', name TEXT NOT NULL, public_key TEXT NOT NULL, credential_id TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, " +
+            'type TEXT, aa_guid TEXT, transports TEXT, encrypted_user_key TEXT, encrypted_public_key TEXT, encrypted_private_key TEXT, supports_prf INTEGER NOT NULL DEFAULT 0, ' +
+            'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, ' +
+            'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)'
+        )
+        .run();
+      let credentialColumns = await tableColumns(db, 'webauthn_credentials');
+      let addedCredentialColumn = false;
+      for (const column of ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS) {
+        if (!credentialColumns.has(column.name)) {
+          await db.prepare(`ALTER TABLE webauthn_credentials ADD COLUMN ${column.sql}`).run();
+          addedCredentialColumn = true;
+        }
+      }
+      if (addedCredentialColumn) {
+        credentialColumns = await tableColumns(db, 'webauthn_credentials');
+      }
+      if (!credentialColumns.has('credential_id')) {
+        throw new Error('webauthn_credentials schema is missing credential_id');
+      }
+      await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_id ON webauthn_credentials(id)').run();
+      await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_credential_id ON webauthn_credentials(credential_id)').run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user ON webauthn_credentials(user_id)').run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user_updated ON webauthn_credentials(user_id, updated_at)').run();
 
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS webauthn_credentials (' +
-        "id TEXT PRIMARY KEY, user_id TEXT NOT NULL, purpose TEXT NOT NULL DEFAULT 'login', name TEXT NOT NULL, public_key TEXT NOT NULL, credential_id TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, " +
-        'type TEXT, aa_guid TEXT, transports TEXT, encrypted_user_key TEXT, encrypted_public_key TEXT, encrypted_private_key TEXT, supports_prf INTEGER NOT NULL DEFAULT 0, ' +
-        'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, ' +
-        'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)'
-    )
-    .run();
-  let credentialColumns = await tableColumns(db, 'webauthn_credentials');
-  for (const column of ACCOUNT_PASSKEY_CREDENTIAL_COLUMN_DEFS) {
-    if (!credentialColumns.has(column.name)) {
-      await db.prepare(`ALTER TABLE webauthn_credentials ADD COLUMN ${column.sql}`).run();
+      await db
+        .prepare(
+          'CREATE TABLE IF NOT EXISTS webauthn_challenges (' +
+            'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
+        )
+        .run();
+      const challengeColumns = await tableColumns(db, 'webauthn_challenges');
+      const challengeSchemaComplete = ACCOUNT_PASSKEY_CHALLENGE_COLUMNS.every((column) => challengeColumns.has(column));
+      if (!challengeSchemaComplete) {
+        await db.prepare('DROP TABLE IF EXISTS webauthn_challenges').run();
+        await db
+          .prepare(
+            'CREATE TABLE webauthn_challenges (' +
+              'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
+          )
+          .run();
+      }
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_expires ON webauthn_challenges(expires_at)').run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_scope ON webauthn_challenges(user_id, scope)').run();
+    })().finally(() => {
+      accountPasskeySchemaPromise = null;
+    });
+  }
+
+  await accountPasskeySchemaPromise;
+}
+
+async function withAccountPasskeySchemaFallback<T>(
+  db: D1Database,
+  operation: () => Promise<T>
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isMissingPasskeySchemaError(error)) {
+      throw error;
     }
+    await ensureAccountPasskeySchema(db);
+    return operation();
   }
-  credentialColumns = await tableColumns(db, 'webauthn_credentials');
-  if (!credentialColumns.has('credential_id')) {
-    throw new Error('webauthn_credentials schema is missing credential_id');
-  }
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_id ON webauthn_credentials(id)').run();
-  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_webauthn_credentials_credential_id ON webauthn_credentials(credential_id)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user ON webauthn_credentials(user_id)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user_updated ON webauthn_credentials(user_id, updated_at)').run();
-
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS webauthn_challenges (' +
-        'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
-    )
-    .run();
-  const challengeColumns = await tableColumns(db, 'webauthn_challenges');
-  const challengeSchemaComplete = ACCOUNT_PASSKEY_CHALLENGE_COLUMNS.every((column) => challengeColumns.has(column));
-  if (!challengeSchemaComplete) {
-    await db.prepare('DROP TABLE IF EXISTS webauthn_challenges').run();
-    await db
-      .prepare(
-        'CREATE TABLE webauthn_challenges (' +
-          'challenge_hash TEXT PRIMARY KEY, scope TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER, created_at INTEGER NOT NULL)'
-      )
-      .run();
-  }
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_expires ON webauthn_challenges(expires_at)').run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_scope ON webauthn_challenges(user_id, scope)').run();
-
-  accountPasskeySchemaReady = true;
 }
 
 function parseTransports(value: string | null): string[] | null {
@@ -159,35 +195,36 @@ export async function saveAccountPasskeyCredential(
   safeBind: SafeBindFn,
   credential: AccountPasskeyCredential
 ): Promise<void> {
-  await ensureAccountPasskeySchema(db);
-  await safeBind(
-    db.prepare(
-      'INSERT INTO webauthn_credentials(' +
-        'id, user_id, purpose, name, public_key, credential_id, counter, type, aa_guid, transports, ' +
-        'encrypted_user_key, encrypted_public_key, encrypted_private_key, supports_prf, created_at, updated_at' +
-        ') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(id) DO UPDATE SET ' +
-        'purpose=excluded.purpose, name=excluded.name, public_key=excluded.public_key, credential_id=excluded.credential_id, counter=excluded.counter, ' +
-        'type=excluded.type, aa_guid=excluded.aa_guid, transports=excluded.transports, encrypted_user_key=excluded.encrypted_user_key, ' +
-        'encrypted_public_key=excluded.encrypted_public_key, encrypted_private_key=excluded.encrypted_private_key, supports_prf=excluded.supports_prf, updated_at=excluded.updated_at'
-    ),
-    credential.id,
-    credential.userId,
-    credential.purpose,
-    credential.name,
-    credential.publicKey,
-    credential.credentialId,
-    credential.counter,
-    credential.type,
-    credential.aaGuid,
-    credential.transports ? JSON.stringify(credential.transports) : null,
-    credential.encryptedUserKey,
-    credential.encryptedPublicKey,
-    credential.encryptedPrivateKey,
-    credential.supportsPrf ? 1 : 0,
-    credential.createdAt,
-    credential.updatedAt
-  ).run();
+  await withAccountPasskeySchemaFallback(db, async () => {
+    await safeBind(
+      db.prepare(
+        'INSERT INTO webauthn_credentials(' +
+          'id, user_id, purpose, name, public_key, credential_id, counter, type, aa_guid, transports, ' +
+          'encrypted_user_key, encrypted_public_key, encrypted_private_key, supports_prf, created_at, updated_at' +
+          ') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+          'ON CONFLICT(id) DO UPDATE SET ' +
+          'purpose=excluded.purpose, name=excluded.name, public_key=excluded.public_key, credential_id=excluded.credential_id, counter=excluded.counter, ' +
+          'type=excluded.type, aa_guid=excluded.aa_guid, transports=excluded.transports, encrypted_user_key=excluded.encrypted_user_key, ' +
+          'encrypted_public_key=excluded.encrypted_public_key, encrypted_private_key=excluded.encrypted_private_key, supports_prf=excluded.supports_prf, updated_at=excluded.updated_at'
+      ),
+      credential.id,
+      credential.userId,
+      credential.purpose,
+      credential.name,
+      credential.publicKey,
+      credential.credentialId,
+      credential.counter,
+      credential.type,
+      credential.aaGuid,
+      credential.transports ? JSON.stringify(credential.transports) : null,
+      credential.encryptedUserKey,
+      credential.encryptedPublicKey,
+      credential.encryptedPrivateKey,
+      credential.supportsPrf ? 1 : 0,
+      credential.createdAt,
+      credential.updatedAt
+    ).run();
+  });
 }
 
 export async function listAccountPasskeyCredentialsByUserId(
@@ -195,12 +232,13 @@ export async function listAccountPasskeyCredentialsByUserId(
   userId: string,
   purpose: AccountPasskeyCredential['purpose'] = 'login'
 ): Promise<AccountPasskeyCredential[]> {
-  await ensureAccountPasskeySchema(db);
-  const rows = await db
-    .prepare('SELECT * FROM webauthn_credentials WHERE user_id = ? AND purpose = ? ORDER BY created_at ASC')
-    .bind(userId, purpose)
-    .all<any>();
-  return (rows.results || []).map(mapCredentialRow);
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const rows = await db
+      .prepare('SELECT * FROM webauthn_credentials WHERE user_id = ? AND purpose = ? ORDER BY created_at ASC')
+      .bind(userId, purpose)
+      .all<any>();
+    return (rows.results || []).map(mapCredentialRow);
+  });
 }
 
 export async function getAccountPasskeyCredentialById(
@@ -208,24 +246,26 @@ export async function getAccountPasskeyCredentialById(
   userId: string,
   id: string
 ): Promise<AccountPasskeyCredential | null> {
-  await ensureAccountPasskeySchema(db);
-  const row = await db
-    .prepare('SELECT * FROM webauthn_credentials WHERE user_id = ? AND id = ? LIMIT 1')
-    .bind(userId, id)
-    .first<any>();
-  return row ? mapCredentialRow(row) : null;
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const row = await db
+      .prepare('SELECT * FROM webauthn_credentials WHERE user_id = ? AND id = ? LIMIT 1')
+      .bind(userId, id)
+      .first<any>();
+    return row ? mapCredentialRow(row) : null;
+  });
 }
 
 export async function getAccountPasskeyCredentialByCredentialId(
   db: D1Database,
   credentialId: string
 ): Promise<AccountPasskeyCredential | null> {
-  await ensureAccountPasskeySchema(db);
-  const row = await db
-    .prepare('SELECT * FROM webauthn_credentials WHERE credential_id = ? LIMIT 1')
-    .bind(credentialId)
-    .first<any>();
-  return row ? mapCredentialRow(row) : null;
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const row = await db
+      .prepare('SELECT * FROM webauthn_credentials WHERE credential_id = ? LIMIT 1')
+      .bind(credentialId)
+      .first<any>();
+    return row ? mapCredentialRow(row) : null;
+  });
 }
 
 export async function countAccountPasskeyCredentialsByUserId(
@@ -233,12 +273,26 @@ export async function countAccountPasskeyCredentialsByUserId(
   userId: string,
   purpose: AccountPasskeyCredential['purpose'] = 'login'
 ): Promise<number> {
-  await ensureAccountPasskeySchema(db);
-  const row = await db
-    .prepare('SELECT COUNT(*) AS count FROM webauthn_credentials WHERE user_id = ? AND purpose = ?')
-    .bind(userId, purpose)
-    .first<{ count: number }>();
-  return Number(row?.count || 0);
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const row = await db
+      .prepare('SELECT COUNT(*) AS count FROM webauthn_credentials WHERE user_id = ? AND purpose = ?')
+      .bind(userId, purpose)
+      .first<{ count: number }>();
+    return Number(row?.count || 0);
+  });
+}
+
+export async function listAccountPasskeyUserIdsByPurpose(
+  db: D1Database,
+  purpose: AccountPasskeyCredential['purpose']
+): Promise<string[]> {
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const rows = await db
+      .prepare('SELECT DISTINCT user_id FROM webauthn_credentials WHERE purpose = ?')
+      .bind(purpose)
+      .all<{ user_id: string }>();
+    return (rows.results || []).map((row) => row.user_id);
+  });
 }
 
 export async function updateAccountPasskeyCounter(
@@ -248,11 +302,12 @@ export async function updateAccountPasskeyCounter(
   counter: number,
   updatedAt: string
 ): Promise<void> {
-  await ensureAccountPasskeySchema(db);
-  await db
-    .prepare('UPDATE webauthn_credentials SET counter = ?, updated_at = ? WHERE user_id = ? AND credential_id = ?')
-    .bind(counter, updatedAt, userId, credentialId)
-    .run();
+  await withAccountPasskeySchemaFallback(db, async () => {
+    await db
+      .prepare('UPDATE webauthn_credentials SET counter = ?, updated_at = ? WHERE user_id = ? AND credential_id = ?')
+      .bind(counter, updatedAt, userId, credentialId)
+      .run();
+  });
 }
 
 export async function updateAccountPasskeyEncryption(
@@ -264,15 +319,16 @@ export async function updateAccountPasskeyEncryption(
   encryptedPrivateKey: string,
   updatedAt: string
 ): Promise<boolean> {
-  await ensureAccountPasskeySchema(db);
-  const result = await db
-    .prepare(
-      'UPDATE webauthn_credentials SET encrypted_user_key = ?, encrypted_public_key = ?, encrypted_private_key = ?, supports_prf = 1, updated_at = ? ' +
-        "WHERE user_id = ? AND credential_id = ? AND purpose = 'login'"
-    )
-    .bind(encryptedUserKey, encryptedPublicKey, encryptedPrivateKey, updatedAt, userId, credentialId)
-    .run();
-  return Number(result.meta.changes || 0) > 0;
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const result = await db
+      .prepare(
+        'UPDATE webauthn_credentials SET encrypted_user_key = ?, encrypted_public_key = ?, encrypted_private_key = ?, supports_prf = 1, updated_at = ? ' +
+          "WHERE user_id = ? AND credential_id = ? AND purpose = 'login'"
+      )
+      .bind(encryptedUserKey, encryptedPublicKey, encryptedPrivateKey, updatedAt, userId, credentialId)
+      .run();
+    return Number(result.meta.changes || 0) > 0;
+  });
 }
 
 export async function deleteAccountPasskeyCredential(
@@ -281,34 +337,36 @@ export async function deleteAccountPasskeyCredential(
   id: string,
   purpose: AccountPasskeyCredential['purpose'] = 'login'
 ): Promise<boolean> {
-  await ensureAccountPasskeySchema(db);
-  const result = await db
-    .prepare('DELETE FROM webauthn_credentials WHERE user_id = ? AND id = ? AND purpose = ?')
-    .bind(userId, id, purpose)
-    .run();
-  return Number(result.meta.changes || 0) > 0;
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const result = await db
+      .prepare('DELETE FROM webauthn_credentials WHERE user_id = ? AND id = ? AND purpose = ?')
+      .bind(userId, id, purpose)
+      .run();
+    return Number(result.meta.changes || 0) > 0;
+  });
 }
 
 export async function saveAccountPasskeyChallenge(
   db: D1Database,
   challenge: AccountPasskeyChallenge
 ): Promise<void> {
-  await ensureAccountPasskeySchema(db);
-  await db.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ? OR used_at IS NOT NULL').bind(Date.now()).run();
-  await db
-    .prepare(
-      'INSERT INTO webauthn_challenges(challenge_hash, scope, user_id, expires_at, used_at, created_at) VALUES(?, ?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(challenge_hash) DO UPDATE SET scope=excluded.scope, user_id=excluded.user_id, expires_at=excluded.expires_at, used_at=excluded.used_at, created_at=excluded.created_at'
-    )
-    .bind(
-      challenge.challengeHash,
-      challenge.scope,
-      challenge.userId,
-      challenge.expiresAt,
-      challenge.usedAt,
-      challenge.createdAt
-    )
-    .run();
+  await withAccountPasskeySchemaFallback(db, async () => {
+    await db.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ? OR used_at IS NOT NULL').bind(Date.now()).run();
+    await db
+      .prepare(
+        'INSERT INTO webauthn_challenges(challenge_hash, scope, user_id, expires_at, used_at, created_at) VALUES(?, ?, ?, ?, ?, ?) ' +
+          'ON CONFLICT(challenge_hash) DO UPDATE SET scope=excluded.scope, user_id=excluded.user_id, expires_at=excluded.expires_at, used_at=excluded.used_at, created_at=excluded.created_at'
+      )
+      .bind(
+        challenge.challengeHash,
+        challenge.scope,
+        challenge.userId,
+        challenge.expiresAt,
+        challenge.usedAt,
+        challenge.createdAt
+      )
+      .run();
+  });
 }
 
 export async function consumeAccountPasskeyChallenge(
@@ -318,21 +376,22 @@ export async function consumeAccountPasskeyChallenge(
   userId: string | null,
   nowMs: number
 ): Promise<AccountPasskeyChallenge | null> {
-  await ensureAccountPasskeySchema(db);
-  const row = await db
-    .prepare('SELECT * FROM webauthn_challenges WHERE challenge_hash = ? AND scope = ? LIMIT 1')
-    .bind(challengeHash, scope)
-    .first<any>();
-  if (!row) return null;
-  const challenge = mapChallengeRow(row);
-  if (challenge.usedAt != null || challenge.expiresAt < nowMs) return null;
-  if (userId !== null && challenge.userId !== userId) return null;
-  if (userId === null && challenge.userId !== null) return null;
+  return withAccountPasskeySchemaFallback(db, async () => {
+    const row = await db
+      .prepare('SELECT * FROM webauthn_challenges WHERE challenge_hash = ? AND scope = ? LIMIT 1')
+      .bind(challengeHash, scope)
+      .first<any>();
+    if (!row) return null;
+    const challenge = mapChallengeRow(row);
+    if (challenge.usedAt != null || challenge.expiresAt < nowMs) return null;
+    if (userId !== null && challenge.userId !== userId) return null;
+    if (userId === null && challenge.userId !== null) return null;
 
-  const result = await db
-    .prepare('UPDATE webauthn_challenges SET used_at = ? WHERE challenge_hash = ? AND used_at IS NULL')
-    .bind(nowMs, challengeHash)
-    .run();
-  if (Number(result.meta.changes || 0) <= 0) return null;
-  return { ...challenge, usedAt: nowMs };
+    const result = await db
+      .prepare('UPDATE webauthn_challenges SET used_at = ? WHERE challenge_hash = ? AND used_at IS NULL')
+      .bind(nowMs, challengeHash)
+      .run();
+    if (Number(result.meta.changes || 0) <= 0) return null;
+    return { ...challenge, usedAt: nowMs };
+  });
 }

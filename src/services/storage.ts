@@ -100,13 +100,16 @@ import {
   saveRefreshToken as saveStoredRefreshToken,
 } from './storage-refresh-token-repo';
 import {
+  type DeviceKeysUpdate,
   deleteDevice as deleteStoredDevice,
   deleteDevicesByUserId as deleteStoredDevicesByUserId,
   clearDevicePushToken as clearStoredDevicePushToken,
   clearDeviceKeys as clearStoredDeviceKeys,
   deleteTrustedTwoFactorTokensByDevice as deleteStoredTrustedTokensByDevice,
+  deleteTrustedTwoFactorTokensByDevices as deleteStoredTrustedTokensByDevices,
   deleteTrustedTwoFactorTokensByUserId as deleteStoredTrustedTokensByUserId,
   getDevice as findStoredDevice,
+  getDevicesByIdentifiers as listStoredDevicesByIdentifiers,
   getDevicePushUuid as findStoredDevicePushUuid,
   getDevicesByUserId as listStoredDevicesByUserId,
   getTrustedDeviceTokenSummariesByUserId as listStoredTrustedTokenSummaries,
@@ -119,6 +122,7 @@ import {
   upsertDevice as saveStoredDevice,
   updateDeviceName as updateStoredDeviceName,
   updateDeviceKeys as updateStoredDeviceKeys,
+  updateDeviceKeysBatch as updateStoredDeviceKeysBatch,
   updateDevicePushToken as updateStoredDevicePushToken,
   updateTrustedTwoFactorTokensExpiryByDevice as updateStoredTrustedTokensExpiryByDevice,
   userHasPushDevice as getUserHasPushDevice,
@@ -155,6 +159,7 @@ import {
   getAccountPasskeyCredentialByCredentialId as findStoredAccountPasskeyCredentialByCredentialId,
   getAccountPasskeyCredentialById as findStoredAccountPasskeyCredentialById,
   listAccountPasskeyCredentialsByUserId as listStoredAccountPasskeyCredentialsByUserId,
+  listAccountPasskeyUserIdsByPurpose as listStoredAccountPasskeyUserIdsByPurpose,
   saveAccountPasskeyChallenge as saveStoredAccountPasskeyChallenge,
   saveAccountPasskeyCredential as saveStoredAccountPasskeyCredential,
   updateAccountPasskeyCounter as updateStoredAccountPasskeyCounter,
@@ -167,7 +172,7 @@ const STORAGE_SCHEMA_VERSION_KEY = 'schema.version';
 // Bump this whenever src/services/storage-schema.ts or migrations/0001_init.sql
 // changes. Existing D1 installs only rerun ensureStorageSchema() when this value
 // differs from config.schema.version.
-const STORAGE_SCHEMA_VERSION = '2026-11-04-user-key-id';
+const STORAGE_SCHEMA_VERSION = '2026-12-22-passkey-schema-bootstrap';
 const REQUIRED_SCHEMA_TABLES = ['webauthn_credentials', 'webauthn_challenges', 'auth_requests', 'totp_login_replays'] as const;
 
 // D1-backed storage.
@@ -437,6 +442,12 @@ export class StorageService {
     purpose: AccountPasskeyCredential['purpose'] = 'login'
   ): Promise<number> {
     return countStoredAccountPasskeyCredentialsByUserId(this.db, userId, purpose);
+  }
+
+  async getAccountPasskeyUserIdsByPurpose(
+    purpose: AccountPasskeyCredential['purpose'] = 'login'
+  ): Promise<string[]> {
+    return listStoredAccountPasskeyUserIdsByPurpose(this.db, purpose);
   }
 
   async updateAccountPasskeyCounter(
@@ -796,6 +807,10 @@ export class StorageService {
     return findStoredDevice(this.db, userId, deviceIdentifier);
   }
 
+  async getDevicesByIdentifiers(userId: string, deviceIdentifiers: string[]): Promise<Map<string, Device>> {
+    return listStoredDevicesByIdentifiers(this.db, this.sqlChunkSize.bind(this), userId, deviceIdentifiers);
+  }
+
   async rotateDeviceSessionStamp(userId: string, deviceIdentifier: string, sessionStamp: string): Promise<boolean> {
     return rotateStoredDeviceSessionStamp(this.db, userId, deviceIdentifier, sessionStamp);
   }
@@ -810,6 +825,10 @@ export class StorageService {
     }
   ): Promise<boolean> {
     return updateStoredDeviceKeys(this.db, userId, deviceIdentifier, keys);
+  }
+
+  async updateDeviceKeysBatch(userId: string, updates: DeviceKeysUpdate[]): Promise<number> {
+    return updateStoredDeviceKeysBatch(this.db, userId, updates);
   }
 
   async updateDeviceName(userId: string, deviceIdentifier: string, name: string): Promise<boolean> {
@@ -842,7 +861,7 @@ export class StorageService {
   }
 
   async clearDeviceKeys(userId: string, deviceIdentifiers: string[]): Promise<number> {
-    return clearStoredDeviceKeys(this.db, userId, deviceIdentifiers);
+    return clearStoredDeviceKeys(this.db, this.sqlChunkSize.bind(this), userId, deviceIdentifiers);
   }
 
   async deleteDevice(userId: string, deviceIdentifier: string): Promise<boolean> {
@@ -902,6 +921,10 @@ export class StorageService {
 
   async deleteTrustedTwoFactorTokensByDevice(userId: string, deviceIdentifier: string): Promise<number> {
     return deleteStoredTrustedTokensByDevice(this.db, userId, deviceIdentifier);
+  }
+
+  async deleteTrustedTwoFactorTokensByDevices(userId: string, deviceIdentifiers: string[]): Promise<number> {
+    return deleteStoredTrustedTokensByDevices(this.db, this.sqlChunkSize.bind(this), userId, deviceIdentifiers);
   }
 
   async deleteTrustedTwoFactorTokensByUserId(userId: string): Promise<number> {
