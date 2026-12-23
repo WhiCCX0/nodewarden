@@ -575,15 +575,35 @@ export interface TotpCodeResult {
   period: number;
 }
 
-export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now()): Promise<TotpCodeResult | null> {
-  const { secret, steam, algorithm, digits, period } = parseTotpConfig(rawSecret);
-  if (!secret) return null;
-  const keyBytes = base32ToBytes(secret);
-  if (!keyBytes.length) return null;
-  const epoch = Math.floor(nowMs / 1000);
-  const counter = Math.floor(epoch / period);
-  const remain = period - (epoch % period);
+interface TotpCacheEntry {
+  config: TotpConfig;
+  key: CryptoKey;
+  lastCounter: number;
+  lastCode: string;
+}
 
+const TOTP_CACHE_MAX_ENTRIES = 512;
+const totpCache = new Map<string, TotpCacheEntry>();
+let totpCacheEpoch = 0;
+
+export function clearTotpCache(): void {
+  totpCacheEpoch += 1;
+  totpCache.clear();
+}
+
+function setTotpCacheEntry(cacheKey: string, entry: TotpCacheEntry): void {
+  if (totpCache.has(cacheKey)) {
+    totpCache.delete(cacheKey);
+  } else if (totpCache.size >= TOTP_CACHE_MAX_ENTRIES) {
+    const oldestKey = totpCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      totpCache.delete(oldestKey);
+    }
+  }
+  totpCache.set(cacheKey, entry);
+}
+
+async function computeTotpCode(key: CryptoKey, config: TotpConfig, counter: number): Promise<string> {
   const message = new Uint8Array(8);
   let c = counter;
   for (let i = 7; i >= 0; i -= 1) {
@@ -591,19 +611,63 @@ export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now())
     c = Math.floor(c / 256);
   }
   const subtle = requireWebCrypto().subtle;
-  const key = await subtle.importKey('raw', toBufferSource(keyBytes), { name: 'HMAC', hash: algorithm }, false, ['sign']);
   const hs = new Uint8Array(await subtle.sign('HMAC', key, toBufferSource(message)));
   const offset = hs[hs.length - 1] & 0x0f;
   const bin = ((hs[offset] & 0x7f) << 24) | ((hs[offset + 1] & 0xff) << 16) | ((hs[offset + 2] & 0xff) << 8) | (hs[offset + 3] & 0xff);
-  let code = (bin % (10 ** digits)).toString().padStart(digits, '0');
-  if (steam) {
+  if (config.steam) {
     const chars = '23456789BCDFGHJKMNPQRTVWXY';
     let value = bin;
-    code = '';
+    let code = '';
     for (let i = 0; i < 5; i += 1) {
       code += chars[value % chars.length];
       value = Math.floor(value / chars.length);
     }
+    return code;
   }
-  return { code, remain, period };
+  return (bin % (10 ** config.digits)).toString().padStart(config.digits, '0');
+}
+
+export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now()): Promise<TotpCodeResult | null> {
+  const cacheKey = rawSecret.trim();
+  if (!cacheKey) return null;
+
+  const cacheEpoch = totpCacheEpoch;
+  const epoch = Math.floor(nowMs / 1000);
+  const cached = totpCache.get(cacheKey);
+  if (cached) {
+    const { period } = cached.config;
+    const counter = Math.floor(epoch / period);
+    const remain = period - (epoch % period);
+    if (cached.lastCounter === counter) {
+      return { code: cached.lastCode, remain, period };
+    }
+    const code = await computeTotpCode(cached.key, cached.config, counter);
+    if (cacheEpoch === totpCacheEpoch) {
+      cached.lastCounter = counter;
+      cached.lastCode = code;
+    }
+    return { code, remain, period };
+  }
+
+  const config = parseTotpConfig(cacheKey);
+  if (!config.secret) return null;
+  const keyBytes = base32ToBytes(config.secret);
+  if (!keyBytes.length) return null;
+
+  const counter = Math.floor(epoch / config.period);
+  const remain = config.period - (epoch % config.period);
+  const subtle = requireWebCrypto().subtle;
+  const key = await subtle.importKey('raw', toBufferSource(keyBytes), { name: 'HMAC', hash: config.algorithm }, false, ['sign']);
+  const code = await computeTotpCode(key, config, counter);
+
+  if (cacheEpoch === totpCacheEpoch) {
+    setTotpCacheEntry(cacheKey, {
+      config,
+      key,
+      lastCounter: counter,
+      lastCode: code,
+    });
+  }
+
+  return { code, remain, period: config.period };
 }

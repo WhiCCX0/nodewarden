@@ -68,6 +68,7 @@ import { t } from '@/lib/i18n';
 import { APP_NOTIFY_EVENT, type AppNotifyDetail } from '@/lib/app-notify';
 import { dispatchBackupProgress, type BackupProgressDetail } from '@/lib/backup-restore-progress';
 import { clearOfflineUnlockRecord } from '@/lib/offline-auth';
+import { clearTotpCache } from '@/lib/crypto';
 import { clearPasswordSecurityCache } from '@/lib/password-security-cache';
 import { decryptSends, decryptVaultCore } from '@/lib/vault-decrypt';
 import { decryptSendsInWorker, decryptVaultCoreInWorker } from '@/lib/vault-worker';
@@ -392,7 +393,10 @@ export default function App() {
   }, [phase, profile, session]);
 
   useEffect(() => {
-    if (phase !== 'app') clearPasswordSecurityCache();
+    if (phase !== 'app') {
+      clearPasswordSecurityCache();
+      clearTotpCache();
+    }
   }, [phase]);
 
   useEffect(() => {
@@ -562,6 +566,7 @@ export default function App() {
   }, [lockedSessionRefreshError, phase]);
 
   async function finalizeLogin(login: CompletedLogin) {
+    clearTotpCache();
     loginScopedBackupRepairAuthRef.current =
       login.session.accessToken && (login.freshMasterPasswordHash || login.freshUserVerificationToken)
         ? {
@@ -917,6 +922,7 @@ export default function App() {
     setDecryptedCiphers([]);
     setDecryptedSends([]);
     clearPasswordSecurityCache();
+    clearTotpCache();
     setUnlockPassword('');
     setPendingTotp(null);
     setPendingTotpMode(null);
@@ -940,6 +946,7 @@ export default function App() {
     clearProfileSnapshot();
     clearOfflineUnlockRecord();
     clearPasswordSecurityCache();
+    clearTotpCache();
     setProfile(null);
     setUnlockPreparing(false);
     setPendingTotp(null);
