@@ -20,6 +20,8 @@ body,
 }
 
 html {
+  /* Keep the 15px default while following the browser's preferred text size. */
+  font-size: 93.75%;
   scroll-behavior: smooth;
 }
 

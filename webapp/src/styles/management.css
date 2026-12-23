@@ -143,8 +143,14 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
-.backup-help-wrap:hover .backup-help-bubble,
-.backup-help-wrap:focus-within .backup-help-bubble,
+.backup-help-bubble::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 12px;
+}
+
 .backup-help-wrap.open .backup-help-bubble {
   opacity: 1;
   visibility: visible;
@@ -596,7 +602,7 @@
 }
 
 .settings-category-tabs {
-  @apply flex min-w-0 items-center gap-1 border;
+  @apply flex min-w-0 flex-wrap items-center gap-1 border;
   width: fit-content;
   max-width: 100%;
   padding: 8px;
@@ -606,7 +612,9 @@
 }
 
 .settings-category-tab {
-  @apply relative flex h-9 cursor-pointer items-center rounded-lg border-0 px-3 text-sm font-bold;
+  @apply relative flex min-h-9 cursor-pointer items-center rounded-lg border-0 px-3 text-sm font-bold;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   background: transparent;
   color: var(--muted-strong);
   transition:

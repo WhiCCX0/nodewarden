@@ -202,6 +202,8 @@
   top: 16px;
   inset-inline-end: 16px;
   z-index: 1400;
+  max-height: 45vh;
+  overflow-y: auto;
   width: min(420px, calc(100vw - 20px));
   margin: 0;
 }
@@ -229,6 +231,18 @@
 
 .toast-text {
   @apply pe-2.5 font-bold;
+  overflow-wrap: anywhere;
+}
+
+.session-warning.toast-item {
+  position: fixed;
+  z-index: 1401;
+  inset-inline: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  margin-inline: auto;
+  max-width: 30rem;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .toast-close {

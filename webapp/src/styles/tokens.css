@@ -53,15 +53,15 @@
   --font-mono: 'SFMono-Regular', 'Cascadia Code', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
 
   /* Typography Scale */
-  --font-xs: 11px;
-  --font-sm: 14px;
-  --font-base: 15px;
-  --font-md: 16px;
-  --font-lg: 17px;
-  --font-xl: 19px;
-  --font-2xl: 21px;
-  --font-3xl: 25px;
-  --font-4xl: 29px;
+  --font-xs: 0.7333rem;
+  --font-sm: 0.9333rem;
+  --font-base: 1rem;
+  --font-md: 1.0667rem;
+  --font-lg: 1.1333rem;
+  --font-xl: 1.2667rem;
+  --font-2xl: 1.4rem;
+  --font-3xl: 1.6667rem;
+  --font-4xl: 1.9333rem;
 
   /* Line Heights */
   --leading-tight: 1.25;

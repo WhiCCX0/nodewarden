@@ -231,6 +231,13 @@
       color var(--dur-fast) var(--ease-smooth);
   }
 
+  .mobile-tab span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
   .mobile-tab:hover {
     transform: translateY(-2px);
   }
@@ -775,22 +782,17 @@
     position: static;
     display: flex;
     gap: 4px;
-    overflow-x: auto;
     width: 100%;
     margin-inline: 0;
     padding: 4px;
-    scrollbar-width: none;
-  }
-
-  .settings-category-tabs::-webkit-scrollbar {
-    display: none;
   }
 
   .settings-category-tab {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    justify-content: center;
     min-height: 38px;
-    padding: 0 12px;
-    white-space: nowrap;
+    padding: 4px 8px;
+    white-space: normal;
   }
 
   .settings-category-panel {
@@ -1355,7 +1357,13 @@
   }
 
   .backup-schedule-attachments-row {
+    position: relative;
+    display: flex;
     margin-bottom: 8px;
+  }
+
+  .backup-schedule-attachments-row .backup-option-field {
+    align-items: flex-end;
   }
 
   .backup-option-label {
@@ -1390,18 +1398,22 @@
     align-items: flex-start;
   }
 
+  .backup-help-wrap {
+    position: static;
+  }
+
   .backup-help-bubble {
+    left: auto;
     inset-inline-start: 0;
+    width: min(320px, 100%);
+    overflow-wrap: anywhere;
     transform: translate(0, -4px);
   }
 
   .backup-help-bubble::before {
-    inset-inline-start: 16px;
-    transform: rotate(45deg);
+    display: none;
   }
 
-  .backup-help-wrap:hover .backup-help-bubble,
-  .backup-help-wrap:focus-within .backup-help-bubble,
   .backup-help-wrap.open .backup-help-bubble {
     transform: translate(0, 0);
   }

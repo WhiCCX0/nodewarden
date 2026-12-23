@@ -288,7 +288,9 @@ export default function App() {
   const domainRulesSaveSeqRef = useRef(0);
   const loginEmailRef = useRef(loginValues.email);
   const loginHintRequestSeqRef = useRef(0);
-  const { toasts, pushToast, removeToast } = useToastManager();
+  const { toasts, pushToast, removeToast, clearToasts } = useToastManager();
+  const [timeoutDeadline, setTimeoutDeadline] = useState(0);
+  const continueSession = useRef<() => void>(() => {});
 
   useEffect(() => {
     const handleAppNotify = (event: Event) => {
@@ -908,6 +910,7 @@ export default function App() {
   function lockCurrentSession() {
     const currentSession = sessionRef.current;
     if (!currentSession) return;
+    clearToasts();
     const nextSession = { ...currentSession };
     delete nextSession.symEncKey;
     delete nextSession.symMacKey;
@@ -932,6 +935,7 @@ export default function App() {
   }
 
   function logoutNow() {
+    clearToasts();
     if (!IS_DEMO_MODE) {
       void revokeCurrentSession(sessionRef.current);
     }
@@ -964,10 +968,13 @@ export default function App() {
     if (typeof window === 'undefined') return;
 
     let timerId: number | null = null;
+    let warningTimer: number | undefined;
     let lastActivityAt = 0;
     const timeoutMs = lockTimeoutMinutes * 60 * 1000;
 
     const clearTimer = () => {
+      window.clearTimeout(warningTimer);
+      setTimeoutDeadline(0);
       if (timerId !== null) {
         window.clearTimeout(timerId);
         timerId = null;
@@ -984,9 +991,9 @@ export default function App() {
     };
     const scheduleTimeout = () => {
       clearTimer();
-      timerId = window.setTimeout(() => {
-        runTimeoutAction();
-      }, timeoutMs);
+      const deadline = Date.now() + timeoutMs;
+      warningTimer = window.setTimeout(() => setTimeoutDeadline(deadline), timeoutMs - 30000);
+      timerId = window.setTimeout(runTimeoutAction, timeoutMs);
     };
     const markActivity = () => {
       const now = Date.now();
@@ -998,6 +1005,7 @@ export default function App() {
       if (document.visibilityState === 'visible') markActivity();
     };
 
+    continueSession.current = markActivity;
     scheduleTimeout();
     window.addEventListener('pointerdown', markActivity, { passive: true });
     window.addEventListener('keydown', markActivity);
@@ -1006,6 +1014,7 @@ export default function App() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      continueSession.current = () => {};
       clearTimer();
       window.removeEventListener('pointerdown', markActivity);
       window.removeEventListener('keydown', markActivity);
@@ -2376,6 +2385,17 @@ export default function App() {
         onToggleMobileSidebar={() => setMobileSidebarToggleKey((key) => key + 1)}
         mainRoutesProps={effectiveMainRoutesProps}
       />
+      {timeoutDeadline > 0 && (
+        <aside className="session-warning toast-item warning" role="alert">
+          <span>
+            {t('txt_session_timeout')} · {t(sessionTimeoutAction === 'logout' ? 'txt_timeout_action_logout' : 'txt_timeout_action_lock')}
+            {' '}{new Date(timeoutDeadline).toLocaleTimeString()}
+          </span>
+          <button type="button" className="btn btn-secondary" onClick={() => continueSession.current()}>
+            {t('txt_continue')}
+          </button>
+        </aside>
+      )}
 
       <AppGlobalOverlays
         toasts={toasts}

@@ -1005,14 +1005,17 @@ textarea {
   }
 
   .topbar {
-    height: var(--mobile-topbar-height);
+    height: auto;
+    min-height: var(--mobile-topbar-height);
     padding-inline: 12px;
   }
 
   .mobile-page-title {
     max-width: min(60vw, 260px);
     color: var(--text);
-    font-size: 18px;
+    font-size: 1.2rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .content {
@@ -1420,6 +1423,43 @@ input[type='file'].input::file-selector-button {
   }
 }
 
+@media (max-width: 640px) {
+  .topbar-actions > .network-status-badge,
+  .topbar-actions > .mobile-lock-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+
+  .topbar .brand-logo {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) and (max-height: 420px) {
+  .app-shell {
+    --mobile-topbar-height: 40px;
+    --mobile-tabbar-height: 36px;
+  }
+
+  .mobile-tabbar {
+    padding: 0 4px env(safe-area-inset-bottom);
+  }
+
+  .mobile-tabbar .mobile-tab {
+    min-height: 34px;
+    padding: 2px;
+  }
+
+  .mobile-tabbar .mobile-tab span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* Keep management routes mobile-first after the final polish layer overrides. */
 @media (max-width: 1180px) {
   .content,
@@ -1431,7 +1471,7 @@ input[type='file'].input::file-selector-button {
   }
 
   .route-stage {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   .backup-grid {
