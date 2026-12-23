@@ -5,6 +5,12 @@ import { handleRequest } from '../src/router';
 import { AuthService } from '../src/services/auth';
 import { StorageService } from '../src/services/storage';
 import type { Env, User } from '../src/types';
+import {
+  createAuthedFetch,
+  createImportAuthedFetch,
+  IMPORT_AUTHED_FETCH_OPTIONS,
+} from '../webapp/src/lib/api/auth';
+import type { SessionState } from '../webapp/src/lib/types';
 
 function installMemoryCaches(ctx: test.TestContext): void {
   const stores = new Map<string, Map<string, { body: string; headers: [string, string][] }>>();
@@ -263,3 +269,125 @@ test('import bucket is isolated from standard API bucket and X-NodeWarden-Import
   );
   assert.equal(blockedApi.status, 429);
 });
+
+const TEST_SESSION: SessionState = {
+  email: 'import-test@example.test',
+  accessToken: 'test-access-token',
+  authMode: 'token',
+};
+
+test('createImportAuthedFetch bounds persistent HTTP 429 attempts without nested retry amplification', async (ctx) => {
+  let fetchCalls = 0;
+  const delays: number[] = [];
+  ctx.mock.method(globalThis, 'fetch', async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify({ error: 'Too many requests' }), {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Retry-After': '7',
+      },
+    });
+  });
+
+  const importFetch = createImportAuthedFetch(
+    () => TEST_SESSION,
+    () => {},
+    {
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    }
+  );
+
+  const resp = await importFetch('/api/ciphers/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ciphers: [] }),
+  });
+
+  const expectedMaxAttempts = IMPORT_AUTHED_FETCH_OPTIONS.maxAttempts ?? 4;
+  assert.equal(resp.status, 429);
+  assert.equal(fetchCalls, expectedMaxAttempts);
+  assert.equal(delays.length, expectedMaxAttempts - 1);
+  for (const delay of delays) {
+    assert.ok(delay >= 7_000 && delay < 7_500, `expected Retry-After delay in [7000, 7500), got ${delay}`);
+  }
+});
+
+test('createImportAuthedFetch recovers after HTTP 429 while honoring numeric and HTTP-date Retry-After', async (ctx) => {
+  const fixedNow = 1_700_000_000_000;
+  ctx.mock.method(Date, 'now', () => fixedNow);
+
+  const httpDateRetryAfter = new Date(fixedNow + 12_000).toUTCString();
+  let fetchCalls = 0;
+  const delays: number[] = [];
+  ctx.mock.method(globalThis, 'fetch', async () => {
+    fetchCalls += 1;
+    if (fetchCalls === 1) {
+      return new Response(null, {
+        status: 429,
+        headers: { 'Retry-After': '3' },
+      });
+    }
+    if (fetchCalls === 2) {
+      return new Response(null, {
+        status: 429,
+        headers: { 'Retry-After': httpDateRetryAfter },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  const importFetch = createImportAuthedFetch(
+    () => TEST_SESSION,
+    () => {},
+    {
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    }
+  );
+
+  const resp = await importFetch('/api/ciphers/import', { method: 'POST' });
+
+  assert.equal(resp.status, 200);
+  assert.equal(fetchCalls, 3);
+  assert.equal(delays.length, 2);
+  assert.ok(delays[0] >= 3_000 && delays[0] < 3_500, `expected first delay in [3000, 3500), got ${delays[0]}`);
+  assert.ok(delays[1] >= 12_000 && delays[1] < 12_500, `expected second delay in [12000, 12500), got ${delays[1]}`);
+});
+
+test('default createAuthedFetch preserves existing non-import 429 retry count and exponential backoff', async (ctx) => {
+  let fetchCalls = 0;
+  const delays: number[] = [];
+  ctx.mock.method(globalThis, 'fetch', async () => {
+    fetchCalls += 1;
+    return new Response(null, {
+      status: 429,
+      headers: { 'Retry-After': '30' },
+    });
+  });
+
+  const standardFetch = createAuthedFetch(
+    () => TEST_SESSION,
+    () => {},
+    {
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    }
+  );
+
+  const resp = await standardFetch('/api/sync', { method: 'GET' });
+
+  assert.equal(resp.status, 429);
+  assert.equal(fetchCalls, 3);
+  assert.equal(delays.length, 2);
+  assert.ok(delays[0] >= 250 && delays[0] < 370, `expected attempt 0 backoff in [250, 370), got ${delays[0]}`);
+  assert.ok(delays[1] >= 500 && delays[1] < 620, `expected attempt 1 backoff in [500, 620), got ${delays[1]}`);
+});
+
