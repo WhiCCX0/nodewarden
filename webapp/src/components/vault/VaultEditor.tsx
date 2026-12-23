@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, Refr
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import { AccessibleInput, AccessibleSelect, AccessibleTextarea } from '@/components/AccessibleFormControls';
+import { getCustomFieldValueLabel, getWebsiteMatchLabel, getWebsiteUriLabel } from '@/lib/accessible-labels';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -97,13 +99,15 @@ function WebsiteRow(props: WebsiteRowProps) {
           <ArrowDown size={14} className="btn-icon" />
         </button>
       </div>
-      <input
+      <AccessibleInput
         className="input"
+        ariaLabel={getWebsiteUriLabel(props.index)}
         value={props.uriEntry.uri}
         onInput={(e) => props.onUpdateUri(props.index, (e.currentTarget as HTMLInputElement).value)}
       />
-      <select
+      <AccessibleSelect
         className="input website-match-select"
+        ariaLabel={getWebsiteMatchLabel(props.index)}
         value={props.uriEntry.match == null ? '' : String(props.uriEntry.match)}
         onInput={(e) => {
           const raw = (e.currentTarget as HTMLSelectElement).value;
@@ -115,7 +119,7 @@ function WebsiteRow(props: WebsiteRowProps) {
             {option.label}
           </option>
         ))}
-      </select>
+      </AccessibleSelect>
       {props.canRemove && (
         <button
           type="button"
@@ -772,8 +776,9 @@ export default function VaultEditor(props: VaultEditorProps) {
                       <span>{toBooleanFieldValue(field.value) ? t('txt_checked') : t('txt_unchecked')}</span>
                     </label>
                   ) : (
-                    <textarea
+                    <AccessibleTextarea
                       className="input textarea custom-field-textarea"
+                      ariaLabel={getCustomFieldValueLabel(field.label)}
                       value={field.value}
                       onInput={(e) => props.onPatchDraftCustomField(originalIndex, { value: (e.currentTarget as HTMLTextAreaElement).value })}
                     />

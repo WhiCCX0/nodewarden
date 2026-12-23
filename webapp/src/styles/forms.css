@@ -9,13 +9,29 @@
   @apply mb-4 block;
 }
 
-.field > span {
+.field > span,
+.field-fieldset > legend {
   @apply mb-2 block;
   font-size: var(--font-sm);
   font-weight: 600;
   letter-spacing: var(--tracking-wide);
   color: var(--muted-strong);
   line-height: var(--leading-snug);
+}
+
+.field-fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.field-fieldset.field {
+  @apply mb-4;
+}
+
+.field-fieldset > legend {
+  @apply w-full p-0;
 }
 
 .input {

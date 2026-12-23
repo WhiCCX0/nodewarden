@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { AlertTriangle, Copy, RefreshCw } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { LabeledField } from '@/components/AccessibleFormControls';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
 import { t } from '@/lib/i18n';
 
@@ -75,8 +76,9 @@ export default function JwtWarningPage(props: JwtWarningPageProps) {
           </ol>
 
           <div className="jwt-generator">
-            <div className="jwt-warning-label">{t('txt_random_secret_generator')}</div>
-            <input className="input input-readonly" readOnly value={generatedSecret} />
+            <LabeledField label={t('txt_random_secret_generator')} labelClassName="jwt-warning-label">
+              {(id) => <input id={id} className="input input-readonly" readOnly value={generatedSecret} />}
+            </LabeledField>
             <div className="jwt-generator-actions">
               <button type="button" className="btn btn-primary" onClick={() => setSeed((v) => v + 1)}>
                 <RefreshCw size={15} className="btn-icon" />

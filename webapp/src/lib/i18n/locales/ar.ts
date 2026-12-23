@@ -1541,7 +1541,13 @@ const ar: Record<string, string> = {
   "txt_open_vault": "فتح الخزنة",
   "txt_check_password_breach": "فحص الاختراق",
   "txt_password_not_found_in_breaches": "غير موجود في قاعدة بيانات الاختراق",
-  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق."
+  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق.",
+  "txt_select_item_label": "تحديد {name}",
+  "txt_domain_input_label": "النطاق {index}",
+  "txt_enable_domain_rule_label": "تفعيل {domains}",
+  "txt_website_uri_label": "الموقع {index}",
+  "txt_website_match_label": "اكتشاف التطابق للموقع {index}",
+  "txt_custom_field_value_named": "قيمة {label}"
 };
 
 export default ar;

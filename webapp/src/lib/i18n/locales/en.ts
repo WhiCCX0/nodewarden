@@ -1510,9 +1510,6 @@ const en: Record<string, string> = {
   "txt_ip_address": "IP address",
   "txt_create_subfolder": "Create subfolder",
   "txt_nested_folder_help": "Use / to nest folders, e.g. Work/Email. Create the parent folder first. Renaming a folder does not rename its subfolders.",
-};
-
-Object.assign(en, {
   "nav_password_security": "Password Security",
   "txt_password_security": "Password Security Check",
   "txt_password_security_privacy": "Passwords are checked locally in your browser. Only an anonymous hash prefix is sent to the breach database.",
@@ -1544,7 +1541,13 @@ Object.assign(en, {
   "txt_open_vault": "Open vault",
   "txt_check_password_breach": "Check breach",
   "txt_password_not_found_in_breaches": "Not found in the breach database",
-  "txt_password_security_check_failed": "The breach check could not be completed."
-});
+  "txt_password_security_check_failed": "The breach check could not be completed.",
+  "txt_select_item_label": "Select {name}",
+  "txt_domain_input_label": "Domain {index}",
+  "txt_enable_domain_rule_label": "Enable {domains}",
+  "txt_website_uri_label": "Website {index}",
+  "txt_website_match_label": "Match detection for website {index}",
+  "txt_custom_field_value_named": "Value for {label}"
+};
 
 export default en;
