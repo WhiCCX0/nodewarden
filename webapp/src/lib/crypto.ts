@@ -575,14 +575,55 @@ export interface TotpCodeResult {
   period: number;
 }
 
-export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now()): Promise<TotpCodeResult | null> {
+export interface PreparedTotp {
+  key: CryptoKey;
+  steam: boolean;
+  digits: number;
+  period: number;
+}
+
+export interface TotpCounterWindow {
+  counter: number;
+  remain: number;
+  period: number;
+}
+
+export interface CachedTotpCode {
+  counter: number;
+  code: string;
+  period: number;
+}
+
+export interface TotpEvalResult extends TotpCodeResult {
+  counter: number;
+}
+
+export function getTotpWindow(period: number, nowMs: number = Date.now()): TotpCounterWindow {
+  const epoch = Math.floor(nowMs / 1000);
+  const counter = Math.floor(epoch / period);
+  const remain = period - (epoch % period);
+  return { counter, remain, period };
+}
+
+export async function prepareTotp(rawSecret: string): Promise<PreparedTotp | null> {
   const { secret, steam, algorithm, digits, period } = parseTotpConfig(rawSecret);
   if (!secret) return null;
   const keyBytes = base32ToBytes(secret);
   if (!keyBytes.length) return null;
-  const epoch = Math.floor(nowMs / 1000);
-  const counter = Math.floor(epoch / period);
-  const remain = period - (epoch % period);
+  const subtle = requireWebCrypto().subtle;
+  const key = await subtle.importKey('raw', toBufferSource(keyBytes), { name: 'HMAC', hash: algorithm }, false, ['sign']);
+  return { key, steam, digits, period };
+}
+
+export async function calcPreparedTotp(
+  prepared: PreparedTotp,
+  nowMs: number = Date.now(),
+  cached?: CachedTotpCode | null
+): Promise<TotpEvalResult> {
+  const { counter, remain, period } = getTotpWindow(prepared.period, nowMs);
+  if (cached && cached.counter === counter && cached.period === period) {
+    return { code: cached.code, remain, period, counter };
+  }
 
   const message = new Uint8Array(8);
   let c = counter;
@@ -591,12 +632,11 @@ export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now())
     c = Math.floor(c / 256);
   }
   const subtle = requireWebCrypto().subtle;
-  const key = await subtle.importKey('raw', toBufferSource(keyBytes), { name: 'HMAC', hash: algorithm }, false, ['sign']);
-  const hs = new Uint8Array(await subtle.sign('HMAC', key, toBufferSource(message)));
+  const hs = new Uint8Array(await subtle.sign('HMAC', prepared.key, toBufferSource(message)));
   const offset = hs[hs.length - 1] & 0x0f;
   const bin = ((hs[offset] & 0x7f) << 24) | ((hs[offset + 1] & 0xff) << 16) | ((hs[offset + 2] & 0xff) << 8) | (hs[offset + 3] & 0xff);
-  let code = (bin % (10 ** digits)).toString().padStart(digits, '0');
-  if (steam) {
+  let code = (bin % (10 ** prepared.digits)).toString().padStart(prepared.digits, '0');
+  if (prepared.steam) {
     const chars = '23456789BCDFGHJKMNPQRTVWXY';
     let value = bin;
     code = '';
@@ -605,5 +645,12 @@ export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now())
       value = Math.floor(value / chars.length);
     }
   }
+  return { code, remain, period, counter };
+}
+
+export async function calcTotpNow(rawSecret: string, nowMs: number = Date.now()): Promise<TotpCodeResult | null> {
+  const prepared = await prepareTotp(rawSecret);
+  if (!prepared) return null;
+  const { code, remain, period } = await calcPreparedTotp(prepared, nowMs);
   return { code, remain, period };
 }

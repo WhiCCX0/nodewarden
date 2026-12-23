@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Clipboard, Globe } from 'lucide-preact';
 import { copyTextToClipboard as copyTextWithFeedback } from '@/lib/clipboard';
-import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
+import {
+  calcPreparedTotp,
+  getTotpWindow,
+  prepareTotp,
+  type CachedTotpCode,
+  type PreparedTotp,
+  type TotpCodeResult,
+} from '@/lib/crypto';
 import { t } from '@/lib/i18n';
 import type { Cipher } from '@/lib/types';
 import LoadingState from '@/components/LoadingState';
@@ -82,6 +89,13 @@ export default function TotpCodesPage(props: TotpCodesPageProps) {
   const [totpCodes, setTotpCodes] = useState<Record<string, TotpCodeResult | null>>({});
   const [columnCount, setColumnCount] = useState(1);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const preparedEntriesRef = useRef<Map<string, { raw: string; prepared: PreparedTotp | null }>>(new Map());
+  const cachedCodesRef = useRef<Map<string, CachedTotpCode | null>>(new Map());
+
+  useEffect(() => () => {
+    preparedEntriesRef.current.clear();
+    cachedCodesRef.current.clear();
+  }, []);
 
   async function copyToClipboard(value: string): Promise<void> {
     await copyTextWithFeedback(value, { successMessage: t('txt_code_copied') });
@@ -105,36 +119,48 @@ export default function TotpCodesPage(props: TotpCodesPageProps) {
   );
 
   useEffect(() => {
+    const preparedEntries = preparedEntriesRef.current;
+    const cachedCodes = cachedCodesRef.current;
+
     if (!totpItems.length) {
+      preparedEntries.clear();
+      cachedCodes.clear();
       setTotpCodes({});
       return;
     }
+
+    const activeIds = new Set(totpItems.map((cipher) => cipher.id));
+    for (const id of Array.from(preparedEntries.keys())) {
+      if (!activeIds.has(id)) preparedEntries.delete(id);
+    }
+    for (const id of Array.from(cachedCodes.keys())) {
+      if (!activeIds.has(id)) cachedCodes.delete(id);
+    }
+    for (const cipher of totpItems) {
+      const raw = cipher.login?.decTotp || '';
+      const existing = preparedEntries.get(cipher.id);
+      if (existing && existing.raw !== raw) {
+        preparedEntries.delete(cipher.id);
+        cachedCodes.delete(cipher.id);
+      }
+    }
+
     let stopped = false;
     let activeRun = 0;
     let timer = 0;
 
-    const refreshCodes = async () => {
-      const runId = ++activeRun;
+    const commitDisplayedCodes = (nowMs: number) => {
       const nextCodes: Record<string, TotpCodeResult | null> = {};
-      for (let start = 0; start < totpItems.length; start += TOTP_REFRESH_BATCH_SIZE) {
-        if (stopped || runId !== activeRun) return;
-        const batch = totpItems.slice(start, start + TOTP_REFRESH_BATCH_SIZE);
-        const entries = await Promise.all(
-          batch.map(async (cipher) => {
-            try {
-              const next = await calcTotpNow(cipher.login?.decTotp || '');
-              return [cipher.id, next] as const;
-            } catch {
-              return [cipher.id, null] as const;
-            }
-          })
-        );
-        for (const [id, code] of entries) nextCodes[id] = code;
-        if (start + TOTP_REFRESH_BATCH_SIZE < totpItems.length) {
-          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      for (const cipher of totpItems) {
+        const cached = cachedCodes.get(cipher.id);
+        if (!cached) {
+          nextCodes[cipher.id] = null;
+          continue;
         }
+        const { remain, period } = getTotpWindow(cached.period, nowMs);
+        nextCodes[cipher.id] = { code: cached.code, remain, period };
       }
-      if (stopped || runId !== activeRun) return;
+
       setTotpCodes((prev) => {
         let changed = false;
         const next: Record<string, TotpCodeResult | null> = { ...prev };
@@ -157,8 +183,69 @@ export default function TotpCodesPage(props: TotpCodesPageProps) {
       });
     };
 
+    const refreshStaleItems = async (staleItems: Cipher[], nowMs: number) => {
+      const runId = ++activeRun;
+      for (let start = 0; start < staleItems.length; start += TOTP_REFRESH_BATCH_SIZE) {
+        if (stopped || runId !== activeRun) return;
+        const batch = staleItems.slice(start, start + TOTP_REFRESH_BATCH_SIZE);
+        await Promise.all(
+          batch.map(async (cipher) => {
+            const raw = cipher.login?.decTotp || '';
+            try {
+              let entry = preparedEntries.get(cipher.id);
+              if (!entry || entry.raw !== raw) {
+                const prepared = await prepareTotp(raw);
+                if (stopped || runId !== activeRun) return;
+                entry = { raw, prepared };
+                preparedEntries.set(cipher.id, entry);
+              }
+              if (!entry.prepared) {
+                cachedCodes.set(cipher.id, null);
+                return;
+              }
+              const next = await calcPreparedTotp(entry.prepared, nowMs, cachedCodes.get(cipher.id));
+              if (stopped || runId !== activeRun) return;
+              cachedCodes.set(cipher.id, { counter: next.counter, code: next.code, period: next.period });
+            } catch {
+              if (stopped || runId !== activeRun) return;
+              preparedEntries.set(cipher.id, { raw, prepared: null });
+              cachedCodes.set(cipher.id, null);
+            }
+          })
+        );
+        if (start + TOTP_REFRESH_BATCH_SIZE < staleItems.length) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
+      }
+      if (stopped || runId !== activeRun) return;
+      commitDisplayedCodes(nowMs);
+    };
+
     const tick = () => {
-      void refreshCodes();
+      const nowMs = Date.now();
+      const staleItems: Cipher[] = [];
+      for (const cipher of totpItems) {
+        const raw = cipher.login?.decTotp || '';
+        const entry = preparedEntries.get(cipher.id);
+        if (!entry || entry.raw !== raw) {
+          staleItems.push(cipher);
+          continue;
+        }
+        if (!entry.prepared) continue;
+        const cached = cachedCodes.get(cipher.id);
+        const { counter } = getTotpWindow(entry.prepared.period, nowMs);
+        if (!cached || cached.counter !== counter || cached.period !== entry.prepared.period) {
+          staleItems.push(cipher);
+        }
+      }
+
+      if (!staleItems.length) {
+        activeRun += 1;
+        commitDisplayedCodes(nowMs);
+        return;
+      }
+
+      void refreshStaleItems(staleItems, nowMs);
     };
 
     tick();
