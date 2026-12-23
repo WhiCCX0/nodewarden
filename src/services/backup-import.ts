@@ -1,16 +1,9 @@
 import type { Env, User } from '../types';
 import { KV_MAX_OBJECT_BYTES, deleteBlobObject, getAttachmentObjectKey, getBlobStorageKind, putBlobObject } from './blob-store';
 import { BACKUP_SETTINGS_CONFIG_KEY, normalizeImportedBackupSettingsValue } from './backup-config';
+import { YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY } from './yubico-config';
 import {
-  PUSH_INSTALLATION_ID_KEY,
-  PUSH_INSTALLATION_KEY_KEY,
-} from './push-relay';
-import {
-  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
-  YUBICO_CLIENT_ID_CONFIG_KEY,
-  YUBICO_SECRET_KEY_CONFIG_KEY,
-} from './yubico-config';
-import {
+  INSTANCE_SERVICE_KEYS,
   type BackupManifestAttachmentBlob,
   type BackupPayload,
   isSafeBackupAttachmentBlobName,
@@ -31,7 +24,7 @@ import {
 // - Do not import, clear, or replace runtime authentication state such as
 //   devices, sessions, auth requests, or remembered 2FA device tokens.
 // - Do not import instance-scoped Yubico or push-relay service credentials from
-//   older backups; restored instances re-bootstrap them automatically.
+//   older backups. Preserve the target instance's own credentials in place.
 type SqlRow = Record<string, string | number | null>;
 type BackupTableName =
   | 'config'
@@ -181,7 +174,7 @@ async function ensureImportTargetIsFresh(db: D1Database): Promise<void> {
 }
 
 function buildResetImportTargetStatements(db: D1Database): D1PreparedStatement[] {
-  return [
+  const resets = [
     'DELETE FROM attachments',
     'DELETE FROM ciphers',
     'DELETE FROM folders',
@@ -189,8 +182,10 @@ function buildResetImportTargetStatements(db: D1Database): D1PreparedStatement[]
     'DELETE FROM domain_settings',
     'DELETE FROM user_revisions',
     'DELETE FROM users',
-    'DELETE FROM config',
   ].map((sql) => db.prepare(sql));
+  const placeholders = INSTANCE_SERVICE_KEYS.map(() => '?').join(', ');
+  resets.push(db.prepare(`DELETE FROM config WHERE key NOT IN (${placeholders})`).bind(...INSTANCE_SERVICE_KEYS));
+  return resets;
 }
 
 async function collectCurrentBlobKeys(db: D1Database): Promise<Set<string>> {
@@ -282,10 +277,7 @@ function upsertConfigRow(rows: SqlRow[], key: string, value: string): SqlRow[] {
 
 const EXCLUDED_IMPORT_CONFIG_KEYS = new Set<string>([
   YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
-  YUBICO_CLIENT_ID_CONFIG_KEY,
-  YUBICO_SECRET_KEY_CONFIG_KEY,
-  PUSH_INSTALLATION_ID_KEY,
-  PUSH_INSTALLATION_KEY_KEY,
+  ...INSTANCE_SERVICE_KEYS,
 ]);
 
 async function prepareImportedConfigRows(

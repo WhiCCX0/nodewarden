@@ -31,19 +31,21 @@ import {
 // - users.user_key_id is not exported; clients backfill it again after a restore.
 // - backup.settings.v1 is exported as portable-only; the current server runtime
 //   envelope must not leave the instance.
-// - Instance-scoped Yubico and push-relay service credentials are excluded and
-//   re-bootstrapped automatically on restore.
+// - Service credentials stay on their own instance, even across a restore.
 type SqlRow = Record<string, string | number | null>;
 
 const BACKUP_FORMAT_VERSION = 1;
 const BACKUP_RUNNER_LOCK_CONFIG_KEY = 'backup.runner.lock.v1';
-const EXCLUDED_EXPORT_CONFIG_KEYS = new Set<string>([
-  BACKUP_RUNNER_LOCK_CONFIG_KEY,
-  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+export const INSTANCE_SERVICE_KEYS = [
   YUBICO_CLIENT_ID_CONFIG_KEY,
   YUBICO_SECRET_KEY_CONFIG_KEY,
   PUSH_INSTALLATION_ID_KEY,
   PUSH_INSTALLATION_KEY_KEY,
+] as const;
+const EXCLUDED_EXPORT_CONFIG_KEYS = new Set<string>([
+  BACKUP_RUNNER_LOCK_CONFIG_KEY,
+  YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY,
+  ...INSTANCE_SERVICE_KEYS,
 ]);
 const BACKUP_FILE_HASH_PREFIX_LENGTH = 5;
 // Worker-side backup export must stay well below Cloudflare CPU limits.
