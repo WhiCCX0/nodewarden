@@ -1,7 +1,12 @@
 import { Env, Send, SendAuthType, SendType } from '../types';
 import { StorageService } from '../services/storage';
 import { jsonResponse, errorResponse } from '../utils/response';
-import { buildDirectUploadUrl, getSafeJwtSecret, parseDirectUploadPayload } from '../utils/direct-upload';
+import {
+  DirectUploadStreamError,
+  buildDirectUploadUrl,
+  getSafeJwtSecret,
+  parseDirectUploadPayload,
+} from '../utils/direct-upload';
 import { generateUUID } from '../utils/uuid';
 import { parsePagination, encodeContinuationToken } from '../utils/pagination';
 import { LIMITS } from '../config/limits';
@@ -99,7 +104,17 @@ async function processSendFileUpload(
         fileId,
       },
     });
+    const streamError = upload.getStreamError?.();
+    if (streamError) {
+      await deleteBlobObject(env, path).catch(() => {});
+      return errorResponse(streamError.message, streamError.status);
+    }
   } catch (error) {
+    const streamError = upload.getStreamError?.() ?? (error instanceof DirectUploadStreamError ? error : null);
+    if (streamError) {
+      await deleteBlobObject(env, path).catch(() => {});
+      return errorResponse(streamError.message, streamError.status);
+    }
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('KV object too large')) {
       return errorResponse('Send storage limit exceeded with this file', 413);
