@@ -224,7 +224,7 @@
 
   .mobile-tab {
     @apply grid justify-items-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-bold no-underline;
-    color: #64748b;
+    color: var(--muted);
     transition:
       transform 180ms var(--ease-spring),
       background-color var(--dur-fast) var(--ease-smooth),
@@ -928,7 +928,7 @@
     display: block;
     content: attr(data-label);
     margin-bottom: 4px;
-    color: #64748b;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
   }

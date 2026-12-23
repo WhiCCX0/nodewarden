@@ -67,7 +67,7 @@
 
 .backup-recommendations-summary small {
   @apply text-xs font-semibold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-recommendations-summary-icon {
@@ -270,7 +270,7 @@
 
 .backup-destination-meta {
   @apply text-[13px] leading-[1.4];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-destination-addbar {
@@ -347,7 +347,7 @@
 .backup-inline-suffix {
   @apply pointer-events-none absolute inset-e-3 top-1/2 text-[13px] font-bold;
   transform: translateY(-50%);
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-schedule-attachments-row {
@@ -395,7 +395,7 @@
 .backup-browser-head {
   @apply grid items-center gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em];
   border-bottom: 1px solid var(--line);
-  color: #64748b;
+  color: var(--muted);
   background: #f8fafc;
 }
 
@@ -411,7 +411,7 @@
 
 .backup-browser-page-indicator {
   @apply min-w-12 text-center text-[13px] font-bold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-row + .backup-browser-row {
@@ -440,7 +440,7 @@
 
 .backup-browser-meta {
   @apply block text-end text-[13px];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-size {
@@ -490,7 +490,7 @@
 .backup-browser-empty {
   @apply rounded-xl px-3.5 py-[18px] text-center;
   border: 1px dashed var(--line);
-  color: #64748b;
+  color: var(--muted);
 }
 
 .backup-browser-refresh-prompt {
@@ -499,7 +499,7 @@
 
 .backup-inline-note {
   @apply m-0 mb-3 leading-[1.5];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .import-export-panel h3 {
@@ -916,7 +916,7 @@
 
 .input-leading-icon {
   @apply pointer-events-none absolute inset-s-3 top-1/2 -translate-y-1/2;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-search-input {
@@ -1127,7 +1127,7 @@
 
 .log-row-main small {
   @apply text-xs;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-level-pill {
@@ -1179,7 +1179,7 @@
 .log-detail-meta span,
 .log-detail-json dt {
   @apply text-xs font-bold uppercase;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .log-detail-meta strong,
@@ -1788,7 +1788,7 @@
 .restore-progress-kicker {
   @apply text-xs font-semibold;
   letter-spacing: 0.02em;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-title {
@@ -1834,7 +1834,7 @@
 
 .restore-progress-current p {
   @apply m-0 mt-1 text-[13px] leading-[1.45];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-list {
@@ -1843,7 +1843,7 @@
 
 .restore-progress-item {
   @apply flex min-h-[30px] items-center gap-2 text-[13px] font-medium;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .restore-progress-item.active {
@@ -1895,7 +1895,7 @@
 }
 
 .table th {
-  color: #667085;
+  color: var(--muted);
 }
 
 .authorized-devices-table {

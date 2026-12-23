@@ -34,34 +34,13 @@
   color: var(--text);
 }
 
-:root[data-theme='dark'] .muted,
-:root[data-theme='dark'] .detail-sub,
-:root[data-theme='dark'] .detail-folder-line,
-:root[data-theme='dark'] .field-help,
-:root[data-theme='dark'] .list-sub,
-:root[data-theme='dark'] .kv-label,
-:root[data-theme='dark'] .standalone-muted,
 :root[data-theme='dark'] .standalone-footer,
-:root[data-theme='dark'] .backup-inline-note,
-:root[data-theme='dark'] .backup-browser-empty,
-:root[data-theme='dark'] .or,
-:root[data-theme='dark'] .mobile-tab,
 :root[data-theme='dark'] .side-link,
 :root[data-theme='dark'] .side-group-trigger,
-:root[data-theme='dark'] .side-sub-link,
 :root[data-theme='dark'] .nav-layout-trigger,
-:root[data-theme='dark'] .user-chip,
-:root[data-theme='dark'] .list-count,
-:root[data-theme='dark'] .totp-code-username,
-:root[data-theme='dark'] .backup-destination-meta,
-:root[data-theme='dark'] .backup-browser-meta,
-:root[data-theme='dark'] .table td::before,
 :root[data-theme='dark'] .backup-recommendation-step,
 :root[data-theme='dark'] .backup-recommendation-inline-note,
 :root[data-theme='dark'] .backup-recommendation-linked-item,
-:root[data-theme='dark'] .backup-inline-suffix,
-:root[data-theme='dark'] .folder-delete-btn,
-:root[data-theme='dark'] .folder-sort-btn,
 :root[data-theme='dark'] .tree-label {
   color: var(--muted);
 }
@@ -144,10 +123,6 @@
 
 :root[data-theme='dark'] .local-error {
   color: var(--danger);
-}
-
-:root[data-theme='dark'] .status-ok {
-  color: var(--success);
 }
 
 :root[data-theme='dark'] .totp-qr,
@@ -288,7 +263,7 @@
 :root[data-theme='dark'] .mobile-settings-link.active,
 :root[data-theme='dark'] .backup-destination-item.active,
 :root[data-theme='dark'] .backup-interval-preset.active {
-  background: color-mix(in srgb, var(--primary) 14%, var(--panel));
+  background: var(--surface-active);
   color: var(--primary-strong);
 }
 
@@ -333,17 +308,7 @@
 }
 
 :root[data-theme='dark'] .backup-help-bubble,
-:root[data-theme='dark'] .backup-recommendation-step,
-:root[data-theme='dark'] .backup-recommendation-inline-note,
-:root[data-theme='dark'] .backup-recommendation-linked-item,
-:root[data-theme='dark'] .backup-browser-head,
-:root[data-theme='dark'] .backup-browser-meta,
-:root[data-theme='dark'] .backup-browser-empty,
-:root[data-theme='dark'] .backup-inline-note,
-:root[data-theme='dark'] .restore-progress-kicker,
 :root[data-theme='dark'] .restore-progress-subtitle,
-:root[data-theme='dark'] .restore-progress-current p,
-:root[data-theme='dark'] .restore-progress-item,
 :root[data-theme='dark'] .check-line {
   color: var(--muted);
 }
@@ -379,12 +344,6 @@
 :root[data-theme='dark'] .log-detail-json h4,
 :root[data-theme='dark'] .log-pagination-count {
   color: var(--text);
-}
-
-:root[data-theme='dark'] .log-row-main small,
-:root[data-theme='dark'] .log-detail-meta span,
-:root[data-theme='dark'] .log-detail-json dt {
-  color: var(--muted);
 }
 
 :root[data-theme='dark'] .log-row,

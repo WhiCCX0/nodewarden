@@ -151,7 +151,7 @@
 .folder-delete-btn {
   @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
   border: none;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     background-color var(--dur-fast) var(--ease-smooth),
@@ -172,7 +172,7 @@
 .folder-sort-btn {
   @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0;
   border: none;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     background-color var(--dur-fast) var(--ease-smooth),
@@ -725,7 +725,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .list-icon-fallback {
   @apply grid place-items-center;
-  color: #64748b;
+  color: var(--muted);
   transition:
     color var(--dur-fast) var(--ease-smooth),
     opacity var(--dur-fast) var(--ease-smooth),
@@ -797,7 +797,6 @@ select.input.duplicate-mode-toolbar-select {
 .list-item:hover .list-sub,
 .list-item.active .list-sub {
   transform: translateX(1px);
-  opacity: 0.92;
 }
 
 .detail-col {
@@ -874,7 +873,7 @@ select.input.duplicate-mode-toolbar-select {
 }
 
 .kv-line > span {
-  color: #64748b;
+  color: var(--muted);
 }
 
 .kv-row {
@@ -946,7 +945,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .kv-label {
   @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .kv-main {
@@ -1088,7 +1087,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .detail-folder-line {
   @apply mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold;
-  color: #667085;
+  color: var(--muted);
 }
 
 .detail-folder-line span {
@@ -1146,7 +1145,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .totp-code-username {
   @apply mt-0.5 text-[13px];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .totp-copy-btn {
@@ -1200,7 +1199,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .attachment-text span {
   @apply text-xs;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .attachment-row.is-removed {
@@ -1213,7 +1212,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .attachment-queue-title {
   @apply px-0 pb-0.5 pt-2 text-xs font-bold;
-  color: #64748b;
+  color: var(--muted);
 }
 
 .boolean-text {
@@ -1232,7 +1231,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .custom-field-label {
   @apply block overflow-hidden text-ellipsis whitespace-nowrap text-xs font-bold leading-[1.2];
-  color: #64748b;
+  color: var(--muted);
 }
 
 .custom-field-body {
@@ -1279,7 +1278,7 @@ select.input.duplicate-mode-toolbar-select {
 
 .empty {
   @apply grid min-h-[120px] place-items-center;
-  color: #667085;
+  color: var(--muted);
 }
 
 .vault-error-state {
