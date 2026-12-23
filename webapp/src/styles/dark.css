@@ -102,7 +102,6 @@
 :root[data-theme='dark'] .dialog select:focus {
   border-color: color-mix(in srgb, var(--primary) 54%, var(--line));
   background: var(--panel);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 :root[data-theme='dark'] .input-readonly {
