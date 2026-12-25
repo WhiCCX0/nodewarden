@@ -69,7 +69,15 @@ import { APP_NOTIFY_EVENT, type AppNotifyDetail } from '@/lib/app-notify';
 import { dispatchBackupProgress, type BackupProgressDetail } from '@/lib/backup-restore-progress';
 import { clearOfflineUnlockRecord } from '@/lib/offline-auth';
 import { clearPasswordSecurityCache } from '@/lib/password-security-cache';
-import { decryptSends, decryptVaultCore } from '@/lib/vault-decrypt';
+import {
+  buildVaultDecryptScopeKey,
+  createVaultDecryptCache,
+  decryptSends,
+  decryptVaultCore,
+  mergeIncrementalVaultDecrypt,
+  planIncrementalVaultDecrypt,
+  type VaultDecryptCache,
+} from '@/lib/vault-decrypt';
 import { decryptSendsInWorker, decryptVaultCoreInWorker } from '@/lib/vault-worker';
 import {
   DEMO_CIPHERS,
@@ -282,6 +290,7 @@ export default function App() {
     userVerificationToken?: string | null;
   } | null>(null);
   const uriChecksumRepairAttemptRef = useRef<string>('');
+  const vaultDecryptCacheRef = useRef<VaultDecryptCache>(createVaultDecryptCache());
   const pendingVaultCoreQueryRefreshRef = useRef<Promise<{ data?: VaultCoreSnapshot } | unknown> | null>(null);
   const pendingVaultCoreRefreshRef = useRef<Promise<unknown> | null>(null);
   const notificationRefreshTimerRef = useRef<number | null>(null);
@@ -1325,6 +1334,7 @@ export default function App() {
   useEffect(() => {
     if (IS_DEMO_MODE) return;
     if (!session?.symEncKey || !session?.symMacKey) {
+      vaultDecryptCacheRef.current = createVaultDecryptCache();
       setDecryptedFolders([]);
       setDecryptedCiphers([]);
       setDecryptedSends([]);
@@ -1333,30 +1343,45 @@ export default function App() {
       setSendsDecryptDone(false);
       return;
     }
+    const scopeKey = buildVaultDecryptScopeKey(vaultCacheKey, session.symEncKey, session.symMacKey);
+    if (vaultDecryptCacheRef.current.scopeKey !== scopeKey) {
+      vaultDecryptCacheRef.current = createVaultDecryptCache(scopeKey);
+    }
     if (!encryptedFolders || !encryptedCiphers) return;
 
     let active = true;
     (async () => {
       try {
         setVaultDecryptError('');
-        let result;
-        try {
-          result = await decryptVaultCoreInWorker({
-            folders: encryptedFolders,
-            ciphers: encryptedCiphers,
-            symEncKeyB64: session.symEncKey!,
-            symMacKeyB64: session.symMacKey!,
-          });
-        } catch {
-          result = await decryptVaultCore({
-            folders: encryptedFolders,
-            ciphers: encryptedCiphers,
-            symEncKeyB64: session.symEncKey!,
-            symMacKeyB64: session.symMacKey!,
-          });
+        const plan = planIncrementalVaultDecrypt(
+          vaultDecryptCacheRef.current,
+          scopeKey,
+          encryptedFolders,
+          encryptedCiphers
+        );
+        let decryptedMisses = { folders: [] as VaultFolder[], ciphers: [] as Cipher[] };
+        if (plan.missFolders.length > 0 || plan.missCiphers.length > 0) {
+          try {
+            decryptedMisses = await decryptVaultCoreInWorker({
+              folders: plan.missFolders,
+              ciphers: plan.missCiphers,
+              symEncKeyB64: session.symEncKey!,
+              symMacKeyB64: session.symMacKey!,
+            });
+          } catch {
+            decryptedMisses = await decryptVaultCore({
+              folders: plan.missFolders,
+              ciphers: plan.missCiphers,
+              symEncKeyB64: session.symEncKey!,
+              symMacKeyB64: session.symMacKey!,
+            });
+          }
         }
 
         if (!active) return;
+        const merged = mergeIncrementalVaultDecrypt(plan, decryptedMisses);
+        vaultDecryptCacheRef.current = merged.cache;
+        const result = merged.result;
         setDecryptedFolders(result.folders);
         setDecryptedCiphers(result.ciphers);
         setVaultInitialDecryptDone(true);
