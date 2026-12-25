@@ -40,14 +40,16 @@ async function fixture(ctx: TestContext) {
     CREATE TABLE devices(user_id TEXT, push_token TEXT);
   `);
   const db: any = {
-    batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
+    batch: (statements: { _batch(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement._batch())),
     prepare(sql: string) {
       let values: any[] = [];
+      const isSelect = /^\s*SELECT\b/i.test(sql);
       const statement = {
         bind(...bound: any[]) { values = bound; return statement; },
         async run() { const result = sqlite.prepare(sql).run(...values); return { success: true, meta: { changes: Number(result.changes) } }; },
         async all() { return { success: true, results: sqlite.prepare(sql).all(...values) }; },
         async first() { return sqlite.prepare(sql).get(...values) ?? null; },
+        _batch() { return isSelect ? statement.all() : statement.run(); },
       };
       return statement;
     },

@@ -81,12 +81,15 @@ export async function bulkDeleteAttachmentsByIds(
   const uniqueIds = [...new Set(attachmentIds.map((id) => String(id || '').trim()).filter(Boolean))];
   if (!uniqueIds.length) return;
   const chunkSize = sqlChunkSize(0);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db.prepare(`DELETE FROM attachments WHERE id IN (${placeholders})`).bind(...chunk).run();
+    statements.push(db.prepare(`DELETE FROM attachments WHERE id IN (${placeholders})`).bind(...chunk));
   }
+
+  await db.batch(statements);
 }
 
 export async function getAttachmentsByCipher(db: D1Database, cipherId: string): Promise<Attachment[]> {
@@ -114,15 +117,20 @@ export async function getAttachmentsByCipherIds(
 
   const uniqueCipherIds = [...new Set(cipherIds)];
   const chunkSize = sqlChunkSize(0);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueCipherIds.length; i += chunkSize) {
     const chunk = uniqueCipherIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    const res = await db
-      .prepare(`SELECT id, cipher_id, file_name, size, size_name, key FROM attachments WHERE cipher_id IN (${placeholders})`)
-      .bind(...chunk)
-      .all<any>();
+    statements.push(
+      db
+        .prepare(`SELECT id, cipher_id, file_name, size, size_name, key FROM attachments WHERE cipher_id IN (${placeholders})`)
+        .bind(...chunk)
+    );
+  }
 
+  const results = await db.batch<any>(statements);
+  for (const res of results) {
     for (const row of res.results || []) {
       const item: Attachment = {
         id: row.id,

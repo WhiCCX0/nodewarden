@@ -118,19 +118,25 @@ export async function getSendsByIds(
   const uniqueIds = Array.from(new Set(ids.map((id) => String(id || '').trim()).filter(Boolean)));
   if (!uniqueIds.length) return [];
   const chunkSize = sqlChunkSize(1);
-  const out: Send[] = [];
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    const res = await db
-      .prepare(
-        `SELECT id, user_id, type, name, notes, data, key, password_hash, password_salt, password_iterations, auth_type, emails, max_access_count, access_count, disabled, hide_email, created_at, updated_at, expiration_date, deletion_date
-         FROM sends
-         WHERE user_id = ? AND id IN (${placeholders})`
-      )
-      .bind(userId, ...chunk)
-      .all<any>();
+    statements.push(
+      db
+        .prepare(
+          `SELECT id, user_id, type, name, notes, data, key, password_hash, password_salt, password_iterations, auth_type, emails, max_access_count, access_count, disabled, hide_email, created_at, updated_at, expiration_date, deletion_date
+           FROM sends
+           WHERE user_id = ? AND id IN (${placeholders})`
+        )
+        .bind(userId, ...chunk)
+    );
+  }
+
+  const results = await db.batch<any>(statements);
+  const out: Send[] = [];
+  for (const res of results) {
     out.push(...(res.results || []).map((row) => mapSendRow(row)));
   }
 
@@ -148,12 +154,17 @@ export async function bulkDeleteSends(
   const uniqueIds = Array.from(new Set(ids.map((id) => String(id || '').trim()).filter(Boolean)));
   if (!uniqueIds.length) return null;
   const chunkSize = sqlChunkSize(1);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db.prepare(`DELETE FROM sends WHERE user_id = ? AND id IN (${placeholders})`).bind(userId, ...chunk).run();
+    statements.push(
+      db.prepare(`DELETE FROM sends WHERE user_id = ? AND id IN (${placeholders})`).bind(userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }

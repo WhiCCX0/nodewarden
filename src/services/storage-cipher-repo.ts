@@ -188,20 +188,24 @@ export async function bulkSoftDeleteCiphers(
 
   const now = new Date().toISOString();
   const chunkSize = sqlChunkSize(3);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db
-      .prepare(
-        `UPDATE ciphers
-         SET deleted_at = ?, updated_at = ?,
-             data = json_remove(data, '$.deletedAt', '$.deletedDate', '$.updatedAt', '$.revisionDate')
-         WHERE user_id = ? AND id IN (${placeholders})`
-      )
-      .bind(now, now, userId, ...chunk)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers
+           SET deleted_at = ?, updated_at = ?,
+               data = json_remove(data, '$.deletedAt', '$.deletedDate', '$.updatedAt', '$.revisionDate')
+           WHERE user_id = ? AND id IN (${placeholders})`
+        )
+        .bind(now, now, userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }
@@ -219,20 +223,24 @@ export async function bulkRestoreCiphers(
 
   const now = new Date().toISOString();
   const chunkSize = sqlChunkSize(2);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db
-      .prepare(
-        `UPDATE ciphers
-         SET deleted_at = NULL, updated_at = ?,
-             data = json_remove(data, '$.deletedAt', '$.deletedDate', '$.updatedAt', '$.revisionDate')
-         WHERE user_id = ? AND id IN (${placeholders})`
-      )
-      .bind(now, userId, ...chunk)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers
+           SET deleted_at = NULL, updated_at = ?,
+               data = json_remove(data, '$.deletedAt', '$.deletedDate', '$.updatedAt', '$.revisionDate')
+           WHERE user_id = ? AND id IN (${placeholders})`
+        )
+        .bind(now, userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }
@@ -249,11 +257,16 @@ export async function bulkDeleteCiphers(
   if (!uniqueIds.length) return null;
 
   const chunkSize = sqlChunkSize(1);
+  const statements: D1PreparedStatement[] = [];
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db.prepare(`DELETE FROM ciphers WHERE user_id = ? AND id IN (${placeholders})`).bind(userId, ...chunk).run();
+    statements.push(
+      db.prepare(`DELETE FROM ciphers WHERE user_id = ? AND id IN (${placeholders})`).bind(userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }
@@ -306,12 +319,20 @@ export async function getCiphersByIds(
   if (!uniqueIds.length) return [];
 
   const chunkSize = sqlChunkSize(1);
-  const out: Cipher[] = [];
+  const statements: D1PreparedStatement[] = [];
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    const stmt = db.prepare(`SELECT ${selectCipherColumns()} FROM ciphers WHERE user_id = ? AND id IN (${placeholders})`);
-    const res = await stmt.bind(userId, ...chunk).all<CipherRow>();
+    statements.push(
+      db
+        .prepare(`SELECT ${selectCipherColumns()} FROM ciphers WHERE user_id = ? AND id IN (${placeholders})`)
+        .bind(userId, ...chunk)
+    );
+  }
+
+  const results = await db.batch<CipherRow>(statements);
+  const out: Cipher[] = [];
+  for (const res of results) {
     out.push(
       ...(res.results || []).flatMap((row) => {
         const cipher = parseCipherRow(row);
@@ -335,19 +356,25 @@ export async function bulkMoveCiphers(
   const normalizedFolderId = normalizeOptionalId(folderId);
   const uniqueIds = sanitizeIds(ids);
   const chunkSize = sqlChunkSize(3);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db
-      .prepare(
-        `UPDATE ciphers
-         SET folder_id = ?, updated_at = ?,
-             data = json_remove(data, '$.folderId', '$.folder_id', '$.updatedAt', '$.revisionDate')
-         WHERE user_id = ? AND id IN (${placeholders})`
-      )
-      .bind(normalizedFolderId, now, userId, ...chunk)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers
+           SET folder_id = ?, updated_at = ?,
+               data = json_remove(data, '$.folderId', '$.folder_id', '$.updatedAt', '$.revisionDate')
+           WHERE user_id = ? AND id IN (${placeholders})`
+        )
+        .bind(normalizedFolderId, now, userId, ...chunk)
+    );
+  }
+
+  if (statements.length > 0) {
+    await db.batch(statements);
   }
 
   return updateRevisionDate(userId);
@@ -366,23 +393,27 @@ export async function bulkArchiveCiphers(
 
   const now = new Date().toISOString();
   const chunkSize = sqlChunkSize(3);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db
-      .prepare(
-        `UPDATE ciphers
-         SET archived_at = ?, updated_at = ?,
-             data = json_remove(data, '$.archivedAt', '$.archivedDate', '$.updatedAt', '$.revisionDate')
-         WHERE user_id = ? AND id IN (${placeholders})
-           AND deleted_at IS NULL
-           AND json_extract(data, '$.deletedAt') IS NULL
-           AND json_extract(data, '$.deletedDate') IS NULL`
-      )
-      .bind(now, now, userId, ...chunk)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers
+           SET archived_at = ?, updated_at = ?,
+               data = json_remove(data, '$.archivedAt', '$.archivedDate', '$.updatedAt', '$.revisionDate')
+           WHERE user_id = ? AND id IN (${placeholders})
+             AND deleted_at IS NULL
+             AND json_extract(data, '$.deletedAt') IS NULL
+             AND json_extract(data, '$.deletedDate') IS NULL`
+        )
+        .bind(now, now, userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }
@@ -400,20 +431,24 @@ export async function bulkUnarchiveCiphers(
 
   const now = new Date().toISOString();
   const chunkSize = sqlChunkSize(2);
+  const statements: D1PreparedStatement[] = [];
 
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
     const placeholders = chunk.map(() => '?').join(',');
-    await db
-      .prepare(
-        `UPDATE ciphers
-         SET archived_at = NULL, updated_at = ?,
-             data = json_remove(data, '$.archivedAt', '$.archivedDate', '$.updatedAt', '$.revisionDate')
-         WHERE user_id = ? AND id IN (${placeholders})`
-      )
-      .bind(now, userId, ...chunk)
-      .run();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers
+           SET archived_at = NULL, updated_at = ?,
+               data = json_remove(data, '$.archivedAt', '$.archivedDate', '$.updatedAt', '$.revisionDate')
+           WHERE user_id = ? AND id IN (${placeholders})`
+        )
+        .bind(now, userId, ...chunk)
+    );
   }
+
+  await db.batch(statements);
 
   return updateRevisionDate(userId);
 }
