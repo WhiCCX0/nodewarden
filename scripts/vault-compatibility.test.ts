@@ -5,9 +5,10 @@ import { StorageService } from '../src/services/storage';
 import { handleAuthenticatedRoute } from '../src/router-authenticated';
 import { handlePublicUploadAttachment } from '../src/handlers/attachments';
 import { cipherToResponse } from '../src/handlers/ciphers';
-import { bytesToBase64, encryptBw, decryptStr } from '../webapp/src/lib/crypto';
+import { bytesToBase64, encryptBw, decryptStr, sha256Base64 } from '../webapp/src/lib/crypto';
 import { decryptSingleCipher } from '../webapp/src/lib/decrypt-cipher';
-import { updateCipher, buildCipherImportPayload, repairCipherKeyMismatches } from '../webapp/src/lib/api/vault';
+import { decryptVaultCore, markCiphersVerified, selectRepairCandidates } from '../webapp/src/lib/vault-decrypt';
+import { updateCipher, buildCipherImportPayload, repairCipherKeyMismatches, repairCipherUriChecksums } from '../webapp/src/lib/api/vault';
 import { importCipherToDraft } from '../webapp/src/lib/app-support';
 import { draftFromCipher } from '../webapp/src/components/vault/vault-page-helpers';
 import { t as translate } from '../webapp/src/lib/i18n';
@@ -413,6 +414,256 @@ test('a draft cannot be saved into a different item after the selection changes'
   let requested = false;
   await assert.rejects(updateCipher(async () => { requested = true; return new Response(); }, session, { ...cipher, id: otherId }, draft));
   assert.equal(requested, false);
+});
+
+test('worker decrypt detects zero repair candidates on healthy vaults and skips verified ciphers on single-item edits', async () => {
+  const itemEnc = new Uint8Array(32).fill(5);
+  const itemMac = new Uint8Array(32).fill(6);
+  const itemKey = await encryptBw(new Uint8Array([...itemEnc, ...itemMac]), enc, mac);
+  const encWithItemKey = (value: string) => encryptBw(new TextEncoder().encode(value), itemEnc, itemMac);
+
+  const encryptedCiphers = await Promise.all(
+    Array.from({ length: 200 }, async (_, index) => {
+      const clearUri = `https://example-${index}.test/login`;
+      const checksum = await sha256Base64(clearUri);
+      return {
+        id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`,
+        type: 1,
+        folderId: null,
+        favorite: false,
+        reprompt: 0,
+        key: itemKey,
+        name: await encWithItemKey(`Item ${index}`),
+        notes: await encWithItemKey(`Notes ${index}`),
+        revisionDate: revision,
+        login: {
+          username: await encWithItemKey(`user-${index}@example.test`),
+          password: await encWithItemKey(`pass-${index}`),
+          totp: null,
+          uris: [{ uri: await encWithItemKey(clearUri), uriChecksum: await encWithItemKey(checksum), match: null }],
+        },
+        fields: [],
+      } as any;
+    })
+  );
+
+  const initialResult = await decryptVaultCore({
+    folders: [],
+    ciphers: encryptedCiphers,
+    symEncKeyB64: session.symEncKey,
+    symMacKeyB64: session.symMacKey,
+  });
+
+  assert.deepEqual(initialResult.keyMismatchCipherIds, []);
+  assert.deepEqual(initialResult.uriChecksumCipherIds, []);
+  assert.equal('needsKeyMismatchRepair' in initialResult.ciphers[0], false);
+  assert.equal('needsUriChecksumRepair' in initialResult.ciphers[0], false);
+
+  const verifiedRevisions = new Map<string, string>();
+  const initialSelection = selectRepairCandidates(initialResult, verifiedRevisions);
+  assert.deepEqual(initialSelection.keyMismatchCandidates, []);
+  assert.deepEqual(initialSelection.uriChecksumCandidates, []);
+  assert.equal(verifiedRevisions.size, 200);
+
+  let subtleCalls = 0;
+  let fetchCalls = 0;
+  const origDecrypt = globalThis.crypto.subtle.decrypt.bind(globalThis.crypto.subtle);
+  const origDigest = globalThis.crypto.subtle.digest.bind(globalThis.crypto.subtle);
+  globalThis.crypto.subtle.decrypt = (async (...args: Parameters<SubtleCrypto['decrypt']>) => {
+    subtleCalls += 1;
+    return origDecrypt(...args);
+  }) as SubtleCrypto['decrypt'];
+  globalThis.crypto.subtle.digest = (async (...args: Parameters<SubtleCrypto['digest']>) => {
+    subtleCalls += 1;
+    return origDigest(...args);
+  }) as SubtleCrypto['digest'];
+  try {
+    const authedFetch = async () => {
+      fetchCalls += 1;
+      return new Response(null, { status: 200 });
+    };
+    assert.equal(await repairCipherKeyMismatches(authedFetch, session, initialSelection.keyMismatchCandidates), 0);
+    assert.equal(await repairCipherUriChecksums(authedFetch, session, initialSelection.uriChecksumCandidates), 0);
+    assert.equal(subtleCalls, 0);
+    assert.equal(fetchCalls, 0);
+  } finally {
+    globalThis.crypto.subtle.decrypt = origDecrypt;
+    globalThis.crypto.subtle.digest = origDigest;
+  }
+
+  // Single-item edit: only the edited cipher has a new revisionDate; unchanged ciphers are skipped.
+  const editedRevision = '2026-10-05T00:00:00.000Z';
+  const editedCiphers = encryptedCiphers.map((cipher, idx) =>
+    idx === 0 ? { ...cipher, revisionDate: editedRevision } : cipher
+  );
+  const editResult = await decryptVaultCore({
+    folders: [],
+    ciphers: editedCiphers,
+    symEncKeyB64: session.symEncKey,
+    symMacKeyB64: session.symMacKey,
+  });
+  assert.deepEqual(editResult.keyMismatchCipherIds, []);
+  assert.deepEqual(editResult.uriChecksumCipherIds, []);
+  const editSelection = selectRepairCandidates(editResult, verifiedRevisions);
+  assert.deepEqual(editSelection.keyMismatchCandidates, []);
+  assert.deepEqual(editSelection.uriChecksumCandidates, []);
+  assert.equal(verifiedRevisions.get(encryptedCiphers[0].id), editedRevision);
+
+  // Deleting a cipher prunes it from the verified revision map.
+  const afterDelete = selectRepairCandidates(
+    { ciphers: editResult.ciphers.slice(1), keyMismatchCipherIds: [], uriChecksumCipherIds: [] },
+    verifiedRevisions
+  );
+  assert.deepEqual(afterDelete.keyMismatchCandidates, []);
+  assert.deepEqual(afterDelete.uriChecksumCandidates, []);
+  assert.equal(verifiedRevisions.has(encryptedCiphers[0].id), false);
+  assert.equal(verifiedRevisions.size, 199);
+});
+
+test('worker decrypt flags key mismatches and invalid URI checksums while ignoring unusable item keys', async (ctx) => {
+  const f = await fixture(ctx);
+  const itemEnc = new Uint8Array(32).fill(7);
+  const itemMac = new Uint8Array(32).fill(8);
+  const itemKey = await encryptBw(new Uint8Array([...itemEnc, ...itemMac]), enc, mac);
+  const encWithItemKey = (value: string) => encryptBw(new TextEncoder().encode(value), itemEnc, itemMac);
+
+  const keyMismatchId = id;
+  const missingChecksumId = '00000000-0000-4000-8000-000000000009';
+  const staleChecksumId = '00000000-0000-4000-8000-000000000006';
+  const badKeyId = '00000000-0000-4000-8000-000000000007';
+  const shortKeyId = '00000000-0000-4000-8000-000000000008';
+
+  const keyMismatchRecord = {
+    ...f.base,
+    id: keyMismatchId,
+    key: itemKey,
+    name: await encrypt('User-key encrypted name'),
+  };
+  const missingChecksumRecord = {
+    ...f.base,
+    id: missingChecksumId,
+    key: itemKey,
+    name: await encWithItemKey('Missing checksum login'),
+    notes: await encWithItemKey('Missing checksum notes'),
+    fields: [],
+    login: {
+      username: await encWithItemKey('alice'),
+      password: await encWithItemKey('secret'),
+      totp: null,
+      uris: [{ uri: await encWithItemKey('https://missing-checksum.test'), uriChecksum: null, match: null }],
+    },
+  };
+  const staleChecksumRecord = {
+    ...f.base,
+    id: staleChecksumId,
+    key: itemKey,
+    name: await encWithItemKey('Stale checksum login'),
+    notes: await encWithItemKey('Stale checksum notes'),
+    fields: [],
+    login: {
+      username: await encWithItemKey('bob'),
+      password: await encWithItemKey('secret'),
+      totp: null,
+      uris: [{
+        uri: await encWithItemKey('https://stale-checksum.test'),
+        uriChecksum: await encWithItemKey(await sha256Base64('https://old-uri.test')),
+        match: null,
+      }],
+    },
+  };
+  const wrongKeyEnc = new Uint8Array(32).fill(9);
+  const wrongKeyMac = new Uint8Array(32).fill(10);
+  const unreadableItemKey = await encryptBw(new Uint8Array(64).fill(11), wrongKeyEnc, wrongKeyMac);
+  const shortItemKey = await encryptBw(new Uint8Array(32).fill(12), enc, mac);
+
+  const badKeyRecord = {
+    ...f.base,
+    id: badKeyId,
+    key: unreadableItemKey,
+    name: await encrypt('Unreadable item key login'),
+    login: {
+      username: await encrypt('carol'),
+      password: await encrypt('secret'),
+      totp: null,
+      uris: [{ uri: await encrypt('https://bad-key.test'), uriChecksum: null, match: null }],
+    },
+  };
+  const shortKeyRecord = {
+    ...f.base,
+    id: shortKeyId,
+    key: shortItemKey,
+    name: await encrypt('Short item key login'),
+    login: {
+      username: await encrypt('dave'),
+      password: await encrypt('secret'),
+      totp: null,
+      uris: [{ uri: await encrypt('https://short-key.test'), uriChecksum: null, match: null }],
+    },
+  };
+
+  for (const record of [keyMismatchRecord, missingChecksumRecord, staleChecksumRecord, badKeyRecord, shortKeyRecord]) {
+    await f.storage.saveCipher(record);
+  }
+
+  const responses = [keyMismatchRecord, missingChecksumRecord, staleChecksumRecord, badKeyRecord, shortKeyRecord]
+    .map((record) => cipherToResponse(record) as any);
+
+  const result = await decryptVaultCore({
+    folders: [],
+    ciphers: responses,
+    symEncKeyB64: session.symEncKey,
+    symMacKeyB64: session.symMacKey,
+  });
+
+  assert.deepEqual(result.keyMismatchCipherIds, [keyMismatchId]);
+  assert.deepEqual(new Set(result.uriChecksumCipherIds), new Set([missingChecksumId, staleChecksumId]));
+  assert.equal(result.uriChecksumCipherIds.includes(badKeyId), false);
+  assert.equal(result.uriChecksumCipherIds.includes(shortKeyId), false);
+
+  const verifiedRevisions = new Map<string, string>();
+  const selection = selectRepairCandidates(result, verifiedRevisions);
+  assert.deepEqual(selection.keyMismatchCandidates.map((c) => c.id), [keyMismatchId]);
+  assert.deepEqual(new Set(selection.uriChecksumCandidates.map((c) => c.id)), new Set([missingChecksumId, staleChecksumId]));
+
+  const routeFetch = (path: string, init?: RequestInit) =>
+    f.route(path, init!.method!, JSON.parse(init!.body as string), init!.headers as Record<string, string>);
+
+  const keyMismatchRepaired = await repairCipherKeyMismatches(routeFetch, session, selection.keyMismatchCandidates);
+  assert.equal(keyMismatchRepaired, 1);
+  markCiphersVerified(selection.keyMismatchCandidates, verifiedRevisions);
+
+  const uriChecksumRepaired = await repairCipherUriChecksums(routeFetch, session, selection.uriChecksumCandidates);
+  assert.equal(uriChecksumRepaired, 2);
+  markCiphersVerified(selection.uriChecksumCandidates, verifiedRevisions);
+
+  const savedKeyMismatch = (await f.storage.getCipherForUser(keyMismatchId, owner))!;
+  assert.equal(await decryptStr(savedKeyMismatch.name, itemEnc, itemMac), 'User-key encrypted name');
+  assert.equal(savedKeyMismatch.updatedAt, revision);
+
+  const savedMissingChecksum = (await f.storage.getCipherForUser(missingChecksumId, owner))!;
+  assert.equal(
+    await decryptStr(savedMissingChecksum.login!.uris![0].uriChecksum!, itemEnc, itemMac),
+    await sha256Base64('https://missing-checksum.test')
+  );
+  assert.equal(savedMissingChecksum.updatedAt, revision);
+
+  const savedStaleChecksum = (await f.storage.getCipherForUser(staleChecksumId, owner))!;
+  assert.equal(
+    await decryptStr(savedStaleChecksum.login!.uris![0].uriChecksum!, itemEnc, itemMac),
+    await sha256Base64('https://stale-checksum.test')
+  );
+  assert.equal(savedStaleChecksum.updatedAt, revision);
+
+  // Re-selecting with the same verified revision map skips already-processed revisions,
+  // and clearing the map (logout/session switch) re-evaluates cleanly.
+  const secondPass = selectRepairCandidates(result, verifiedRevisions);
+  assert.deepEqual(secondPass.keyMismatchCandidates, []);
+  assert.deepEqual(secondPass.uriChecksumCandidates, []);
+
+  verifiedRevisions.clear();
+  const afterSessionReset = selectRepairCandidates(result, verifiedRevisions);
+  assert.deepEqual(afterSessionReset.keyMismatchCandidates.map((c) => c.id), [keyMismatchId]);
+  assert.deepEqual(new Set(afterSessionReset.uriChecksumCandidates.map((c) => c.id)), new Set([missingChecksumId, staleChecksumId]));
 });
 
 test('automatic item-key repair preserves linked metadata and the intentional revision-date behavior', async (ctx) => {

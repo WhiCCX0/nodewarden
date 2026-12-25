@@ -69,7 +69,18 @@ import { APP_NOTIFY_EVENT, type AppNotifyDetail } from '@/lib/app-notify';
 import { dispatchBackupProgress, type BackupProgressDetail } from '@/lib/backup-restore-progress';
 import { clearOfflineUnlockRecord } from '@/lib/offline-auth';
 import { clearPasswordSecurityCache } from '@/lib/password-security-cache';
-import { decryptSends, decryptVaultCore } from '@/lib/vault-decrypt';
+import {
+  buildVaultDecryptScopeKey,
+  createVaultDecryptCache,
+  decryptSends,
+  decryptVaultCore,
+  markCiphersVerified,
+  mergeIncrementalVaultDecrypt,
+  planIncrementalVaultDecrypt,
+  selectRepairCandidates,
+  type DecryptVaultCoreResult,
+  type VaultDecryptCache,
+} from '@/lib/vault-decrypt';
 import { decryptSendsInWorker, decryptVaultCoreInWorker } from '@/lib/vault-worker';
 import {
   DEMO_CIPHERS,
@@ -281,7 +292,8 @@ export default function App() {
     masterPasswordHash?: string | null;
     userVerificationToken?: string | null;
   } | null>(null);
-  const uriChecksumRepairAttemptRef = useRef<string>('');
+  const vaultDecryptCacheRef = useRef<VaultDecryptCache>(createVaultDecryptCache());
+  const verifiedCipherRevisionsRef = useRef(new Map<string, string>());
   const pendingVaultCoreQueryRefreshRef = useRef<Promise<{ data?: VaultCoreSnapshot } | unknown> | null>(null);
   const pendingVaultCoreRefreshRef = useRef<Promise<unknown> | null>(null);
   const notificationRefreshTimerRef = useRef<number | null>(null);
@@ -911,6 +923,8 @@ export default function App() {
     const nextSession = { ...currentSession };
     delete nextSession.symEncKey;
     delete nextSession.symMacKey;
+    vaultDecryptCacheRef.current = createVaultDecryptCache();
+    verifiedCipherRevisionsRef.current = new Map();
     setSession(nextSession);
     setProfile((prev) => stripProfileSecrets(prev));
     setDecryptedFolders([]);
@@ -936,6 +950,8 @@ export default function App() {
       void revokeCurrentSession(sessionRef.current);
     }
     setConfirm(null);
+    vaultDecryptCacheRef.current = createVaultDecryptCache();
+    verifiedCipherRevisionsRef.current = new Map();
     setSession(null);
     clearProfileSnapshot();
     clearOfflineUnlockRecord();
@@ -1316,15 +1332,17 @@ export default function App() {
   }, [phase, session?.accessToken, session?.symEncKey, session?.symMacKey, profile, vaultInitialDecryptDone]);
 
   useEffect(() => {
+    verifiedCipherRevisionsRef.current = new Map();
     if (session?.accessToken) return;
     repairAttemptRef.current = '';
     loginScopedBackupRepairAuthRef.current = null;
-    uriChecksumRepairAttemptRef.current = '';
   }, [session?.accessToken]);
 
   useEffect(() => {
     if (IS_DEMO_MODE) return;
     if (!session?.symEncKey || !session?.symMacKey) {
+      vaultDecryptCacheRef.current = createVaultDecryptCache();
+      verifiedCipherRevisionsRef.current = new Map();
       setDecryptedFolders([]);
       setDecryptedCiphers([]);
       setDecryptedSends([]);
@@ -1333,53 +1351,82 @@ export default function App() {
       setSendsDecryptDone(false);
       return;
     }
+    const scopeKey = buildVaultDecryptScopeKey(vaultCacheKey, session.symEncKey, session.symMacKey);
+    if (vaultDecryptCacheRef.current.scopeKey !== scopeKey) {
+      vaultDecryptCacheRef.current = createVaultDecryptCache(scopeKey);
+      verifiedCipherRevisionsRef.current = new Map();
+    }
     if (!encryptedFolders || !encryptedCiphers) return;
 
     let active = true;
     (async () => {
       try {
         setVaultDecryptError('');
-        let result;
-        try {
-          result = await decryptVaultCoreInWorker({
-            folders: encryptedFolders,
-            ciphers: encryptedCiphers,
-            symEncKeyB64: session.symEncKey!,
-            symMacKeyB64: session.symMacKey!,
-          });
-        } catch {
-          result = await decryptVaultCore({
-            folders: encryptedFolders,
-            ciphers: encryptedCiphers,
-            symEncKeyB64: session.symEncKey!,
-            symMacKeyB64: session.symMacKey!,
-          });
+        const cache = vaultDecryptCacheRef.current;
+        const plan = planIncrementalVaultDecrypt(
+          cache,
+          scopeKey,
+          encryptedFolders,
+          encryptedCiphers
+        );
+        let decryptedMisses: DecryptVaultCoreResult = { folders: [], ciphers: [], keyMismatchCipherIds: [], uriChecksumCipherIds: [] };
+        if (plan.missFolders.length > 0 || plan.missCiphers.length > 0) {
+          try {
+            decryptedMisses = await decryptVaultCoreInWorker({
+              folders: plan.missFolders,
+              ciphers: plan.missCiphers,
+              symEncKeyB64: session.symEncKey!,
+              symMacKeyB64: session.symMacKey!,
+            });
+          } catch {
+            decryptedMisses = await decryptVaultCore({
+              folders: plan.missFolders,
+              ciphers: plan.missCiphers,
+              symEncKeyB64: session.symEncKey!,
+              symMacKeyB64: session.symMacKey!,
+            });
+          }
         }
 
-        if (!active) return;
+        if (!active || vaultDecryptCacheRef.current !== cache) return;
+        const merged = mergeIncrementalVaultDecrypt(plan, decryptedMisses);
+        vaultDecryptCacheRef.current = merged.cache;
+        const result = merged.result;
         setDecryptedFolders(result.folders);
         setDecryptedCiphers(result.ciphers);
         setVaultInitialDecryptDone(true);
         if (!session.accessToken) return;
-        const repairKey = `${session.accessToken}:${encryptedCiphers.map((cipher) => `${cipher.id}:${cipher.revisionDate || ''}`).join(',')}`;
-        if (uriChecksumRepairAttemptRef.current !== repairKey) {
-          uriChecksumRepairAttemptRef.current = repairKey;
-          void repairCipherKeyMismatches(authedFetch, session, result.ciphers)
-            .then(async (keyMismatchCount) => {
-              if (keyMismatchCount > 0) {
-                await invalidateVaultCoreSyncSnapshot(vaultCacheKey);
-                void refetchVaultCoreData();
-                return;
+        const verifiedRevisions = verifiedCipherRevisionsRef.current;
+        // Even a same-revision sync may contain new encrypted data.
+        for (const cipher of plan.missCiphers) verifiedRevisions.delete(cipher.id);
+        const { keyMismatchCandidates, uriChecksumCandidates } = selectRepairCandidates(result, verifiedRevisions);
+        if (!keyMismatchCandidates.length && !uriChecksumCandidates.length) return;
+
+        const isCurrent = () => verifiedCipherRevisionsRef.current === verifiedRevisions;
+        async function repair(candidates: Cipher[], run: typeof repairCipherKeyMismatches) {
+          if (!candidates.length || !isCurrent()) return false;
+          markCiphersVerified(candidates, verifiedRevisions);
+          try {
+            const count = await run(authedFetch, session!, candidates);
+            if (count && isCurrent()) {
+              await invalidateVaultCoreSyncSnapshot(vaultCacheKey);
+              if (isCurrent()) void refetchVaultCoreData();
+            }
+            return count > 0;
+          } catch (error) {
+            for (const cipher of candidates) {
+              if (vaultDecryptCacheRef.current.ciphers.get(cipher.id)?.decrypted === cipher) {
+                verifiedRevisions.delete(cipher.id);
               }
-              const uriChecksumCount = await repairCipherUriChecksums(authedFetch, session, result.ciphers);
-              if (uriChecksumCount > 0) {
-                await invalidateVaultCoreSyncSnapshot(vaultCacheKey);
-                void refetchVaultCoreData();
-              }
-            })
-            .catch(() => {
-              // Best-effort compatibility repair must not interrupt normal vault loading.
-            });
+            }
+            throw error;
+          }
+        }
+        try {
+          if (await repair(keyMismatchCandidates, repairCipherKeyMismatches)) return;
+          if (active) await repair(uriChecksumCandidates, repairCipherUriChecksums);
+        } catch {
+          // Best-effort compatibility repair must not interrupt normal vault loading.
         }
       } catch (error) {
         if (!active) return;
@@ -1393,7 +1440,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [session?.symEncKey, session?.symMacKey, vaultCacheKey, encryptedFolders, encryptedCiphers]);
+  }, [session?.accessToken, session?.symEncKey, session?.symMacKey, vaultCacheKey, encryptedFolders, encryptedCiphers]);
 
   useEffect(() => {
     if (IS_DEMO_MODE) return;
