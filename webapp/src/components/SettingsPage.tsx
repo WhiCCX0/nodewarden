@@ -635,6 +635,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   <input
                     className="input"
                     type="password"
+                    autoComplete="current-password"
                     value={currentPassword}
                     onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)}
                   />
@@ -642,11 +643,11 @@ export default function SettingsPage(props: SettingsPageProps) {
                 <div className="settings-vertical-fields">
                   <label className="field">
                     <span>{t('txt_new_password')}</span>
-                    <input className="input" type="password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
+                    <input className="input" type="password" autoComplete="new-password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
                   </label>
                   <label className="field">
                     <span>{t('txt_confirm_password')}</span>
-                    <input className="input" type="password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
+                    <input className="input" type="password" autoComplete="new-password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
                   </label>
                 </div>
                 <button
@@ -931,7 +932,7 @@ export default function SettingsPage(props: SettingsPageProps) {
               </label>
               <label className="field">
                 <span>{t('txt_verification_code')}</span>
-                <input className="input" value={token} disabled={totpLocked} onInput={(e) => setToken((e.currentTarget as HTMLInputElement).value)} />
+                <input className="input" autoComplete="one-time-code" value={token} disabled={totpLocked} onInput={(e) => setToken((e.currentTarget as HTMLInputElement).value)} />
               </label>
               <div className="actions">
                 {totpLocked ? (
