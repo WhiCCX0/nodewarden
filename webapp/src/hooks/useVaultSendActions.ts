@@ -36,6 +36,7 @@ import {
   bulkUnarchiveCiphers,
   createCipher,
   createFolder,
+  decodeSessionKeys,
   deleteCipher,
   deleteCipherAttachment,
   deleteFolder,
@@ -79,6 +80,117 @@ interface UseVaultSendActionsOptions {
   patchDecryptedFolders: (updater: (prev: VaultFolder[]) => VaultFolder[]) => void;
   patchDecryptedSends: (updater: (prev: Send[]) => Send[]) => void;
   refreshVaultRevisionStamp: () => Promise<void>;
+}
+
+const IMPORT_ENCRYPTION_CONCURRENCY = 16;
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  const workerCount = Math.max(1, Math.min(concurrency, items.length));
+  let nextIndex = 0;
+
+  async function runWorker(): Promise<void> {
+    while (true) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      if (currentIndex >= items.length) return;
+      results[currentIndex] = await worker(items[currentIndex], currentIndex);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
+}
+
+export async function buildVaultImportPayload(
+  session: SessionState,
+  payload: CiphersImportPayload,
+  options: { folderMode: 'original' | 'none' | 'target'; targetFolderId: string | null }
+): Promise<CiphersImportPayload> {
+  if (!session?.symEncKey || !session?.symMacKey) throw new Error(t('txt_vault_key_unavailable'));
+
+  const decodedKeys = decodeSessionKeys(session);
+  const mode = options.folderMode || 'original';
+  const targetFolderId = (options.targetFolderId || '').trim() || null;
+  const nextPayload: CiphersImportPayload = { ciphers: [], folders: [], folderRelationships: [] };
+
+  if (mode === 'original') {
+    const folderIndexByLegacyId = new Map<string, number>();
+    const folderIndexByName = new Map<string, number>();
+    const uniqueFolderNames: string[] = [];
+    for (let i = 0; i < payload.folders.length; i++) {
+      const folderRaw = (payload.folders[i] || {}) as Record<string, unknown>;
+      const name = String(folderRaw.name || '').trim();
+      if (!name) continue;
+      let folderIndex = folderIndexByName.get(name);
+      if (folderIndex == null) {
+        folderIndex = uniqueFolderNames.length;
+        uniqueFolderNames.push(name);
+        folderIndexByName.set(name, folderIndex);
+      }
+      const legacyId = String(folderRaw.id || '').trim();
+      if (legacyId) folderIndexByLegacyId.set(legacyId, folderIndex);
+    }
+
+    const encryptedFolderNames = await mapWithConcurrency(
+      uniqueFolderNames,
+      IMPORT_ENCRYPTION_CONCURRENCY,
+      (name) => encryptFolderImportName(session, name, decodedKeys)
+    );
+    nextPayload.folders = encryptedFolderNames.map((name) => ({ name }));
+
+    const folderIndexByCipherIndex = new Map<number, number>();
+    for (const relation of payload.folderRelationships || []) {
+      const cipherIndex = Number(relation?.key);
+      const relFolderIndex = Number(relation?.value);
+      if (!Number.isFinite(cipherIndex) || !Number.isFinite(relFolderIndex)) continue;
+      if (folderIndexByCipherIndex.has(cipherIndex)) continue;
+      const importedFolder = payload.folders[relFolderIndex] as Record<string, unknown> | undefined;
+      const importedName = String(importedFolder?.name || '').trim();
+      if (!importedName) continue;
+      const resolvedFolderIndex = folderIndexByName.get(importedName);
+      if (resolvedFolderIndex != null) {
+        folderIndexByCipherIndex.set(cipherIndex, resolvedFolderIndex);
+      }
+    }
+
+    for (let i = 0; i < payload.ciphers.length; i++) {
+      const raw = (payload.ciphers[i] || {}) as Record<string, unknown>;
+      let folderIndex = folderIndexByCipherIndex.get(i);
+      if (folderIndex == null) {
+        const rawFolderId = String(raw.folderId || '').trim();
+        if (rawFolderId) folderIndex = folderIndexByLegacyId.get(rawFolderId);
+      }
+      if (folderIndex == null) {
+        const rawFolderName = String(raw.folder || '').trim();
+        if (rawFolderName) folderIndex = folderIndexByName.get(rawFolderName);
+      }
+      if (folderIndex != null) {
+        nextPayload.folderRelationships.push({ key: i, value: folderIndex });
+      }
+    }
+  }
+
+  const cipherTargetFolderId = mode === 'target' ? targetFolderId : null;
+  nextPayload.ciphers = await mapWithConcurrency(
+    payload.ciphers,
+    IMPORT_ENCRYPTION_CONCURRENCY,
+    async (cipherRaw) => {
+      const raw = (cipherRaw || {}) as Record<string, unknown>;
+      const draft = importCipherToDraft(raw, cipherTargetFolderId);
+      const cipherPayload = await buildCipherImportPayload(session, draft, decodedKeys);
+      const sourceId = String(raw.id || '').trim();
+      if (sourceId) cipherPayload.id = sourceId;
+      return cipherPayload;
+    }
+  );
+
+  return nextPayload;
 }
 
 function extractImportIdMaps(cipherMap: ImportedCipherMapEntry[] | null) {
@@ -1007,60 +1119,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         requireOnlineWrite();
 
         const mode = options.folderMode || 'original';
-        const targetFolderId = (options.targetFolderId || '').trim() || null;
-        const nextPayload: CiphersImportPayload = { ciphers: [], folders: [], folderRelationships: [] };
-
-        if (mode === 'original') {
-          const folderIndexByLegacyId = new Map<string, number>();
-          const folderIndexByName = new Map<string, number>();
-          for (let i = 0; i < payload.folders.length; i++) {
-            const folderRaw = (payload.folders[i] || {}) as Record<string, unknown>;
-            const name = String(folderRaw.name || '').trim();
-            if (!name) continue;
-            let folderIndex = folderIndexByName.get(name);
-            if (folderIndex == null) {
-              folderIndex = nextPayload.folders.length;
-              nextPayload.folders.push({ name: await encryptFolderImportName(session, name) });
-              folderIndexByName.set(name, folderIndex);
-            }
-            const legacyId = String(folderRaw.id || '').trim();
-            if (legacyId) folderIndexByLegacyId.set(legacyId, folderIndex);
-          }
-
-          for (let i = 0; i < payload.ciphers.length; i++) {
-            const raw = (payload.ciphers[i] || {}) as Record<string, unknown>;
-            let folderIndex: number | undefined;
-            for (const relation of payload.folderRelationships || []) {
-              const cipherIndex = Number(relation?.key);
-              const relFolderIndex = Number(relation?.value);
-              if (cipherIndex !== i || !Number.isFinite(relFolderIndex)) continue;
-              const importedFolder = payload.folders[relFolderIndex] as Record<string, unknown> | undefined;
-              const importedName = String(importedFolder?.name || '').trim();
-              if (importedName) folderIndex = folderIndexByName.get(importedName);
-              if (folderIndex != null) break;
-            }
-            if (folderIndex == null) {
-              const rawFolderId = String(raw.folderId || '').trim();
-              if (rawFolderId) folderIndex = folderIndexByLegacyId.get(rawFolderId);
-            }
-            if (folderIndex == null) {
-              const rawFolderName = String(raw.folder || '').trim();
-              if (rawFolderName) folderIndex = folderIndexByName.get(rawFolderName);
-            }
-            if (folderIndex != null) {
-              nextPayload.folderRelationships.push({ key: i, value: folderIndex });
-            }
-          }
-        }
-
-        for (let i = 0; i < payload.ciphers.length; i++) {
-          const raw = (payload.ciphers[i] || {}) as Record<string, unknown>;
-          const draft = importCipherToDraft(raw, mode === 'target' ? targetFolderId : null);
-          const cipherPayload = await buildCipherImportPayload(session, draft);
-          const sourceId = String(raw.id || '').trim();
-          if (sourceId) cipherPayload.id = sourceId;
-          nextPayload.ciphers.push(cipherPayload);
-        }
+        const nextPayload = await buildVaultImportPayload(session, payload, options);
 
         const importedCipherMap = await importCiphers(importAuthedFetch, nextPayload, {
           returnCipherMap: attachments.length > 0,
