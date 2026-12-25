@@ -13,6 +13,13 @@ export interface DecryptVaultCoreArgs {
 export interface DecryptVaultCoreResult {
   folders: Folder[];
   ciphers: Cipher[];
+  keyMismatchCipherIds: string[];
+  uriChecksumCipherIds: string[];
+}
+
+export interface RepairCandidateSelection {
+  keyMismatchCandidates: Cipher[];
+  uriChecksumCandidates: Cipher[];
 }
 
 export interface DecryptSendsArgs {
@@ -46,9 +53,62 @@ export async function decryptVaultCore(args: DecryptVaultCoreArgs): Promise<Decr
     }))
   );
 
-  const ciphers = await Promise.all(args.ciphers.map((cipher) => decryptSingleCipher(cipher, userEnc, userMac)));
+  const keyMismatchCipherIds: string[] = [];
+  const uriChecksumCipherIds: string[] = [];
+  const ciphers = await Promise.all(
+    args.ciphers.map((cipher) =>
+      decryptSingleCipher(cipher, userEnc, userMac, (flags) => {
+        if (!cipher.id) return;
+        if (flags.needsKeyMismatchRepair) keyMismatchCipherIds.push(cipher.id);
+        if (flags.needsUriChecksumRepair) uriChecksumCipherIds.push(cipher.id);
+      })
+    )
+  );
 
-  return { folders, ciphers };
+  return { folders, ciphers, keyMismatchCipherIds, uriChecksumCipherIds };
+}
+
+export function selectRepairCandidates(
+  result: Pick<DecryptVaultCoreResult, 'ciphers' | 'keyMismatchCipherIds' | 'uriChecksumCipherIds'>,
+  verifiedRevisions: Map<string, string>,
+): RepairCandidateSelection {
+  const currentIds = new Set<string>();
+  for (const cipher of result.ciphers) {
+    if (cipher.id) currentIds.add(cipher.id);
+  }
+  for (const id of verifiedRevisions.keys()) {
+    if (!currentIds.has(id)) {
+      verifiedRevisions.delete(id);
+    }
+  }
+
+  const keyMismatchIds = new Set(result.keyMismatchCipherIds);
+  const uriChecksumIds = new Set(result.uriChecksumCipherIds);
+  const keyMismatchCandidates: Cipher[] = [];
+  const uriChecksumCandidates: Cipher[] = [];
+
+  for (const cipher of result.ciphers) {
+    if (!cipher.id) continue;
+    const revision = cipher.revisionDate || '';
+    if (verifiedRevisions.get(cipher.id) === revision) continue;
+    const needsKeyMismatch = keyMismatchIds.has(cipher.id);
+    const needsUriChecksum = uriChecksumIds.has(cipher.id);
+    if (!needsKeyMismatch && !needsUriChecksum) {
+      verifiedRevisions.set(cipher.id, revision);
+      continue;
+    }
+    if (needsKeyMismatch) keyMismatchCandidates.push(cipher);
+    if (needsUriChecksum) uriChecksumCandidates.push(cipher);
+  }
+
+  return { keyMismatchCandidates, uriChecksumCandidates };
+}
+
+export function markCiphersVerified(ciphers: readonly Cipher[], verifiedRevisions: Map<string, string>): void {
+  for (const cipher of ciphers) {
+    if (!cipher.id) continue;
+    verifiedRevisions.set(cipher.id, cipher.revisionDate || '');
+  }
 }
 
 export async function decryptSends(args: DecryptSendsArgs): Promise<Send[]> {

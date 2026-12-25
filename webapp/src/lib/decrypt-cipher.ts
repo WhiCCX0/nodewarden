@@ -1,6 +1,11 @@
-import { decryptBw, decryptStr } from './crypto';
+import { decryptBw, decryptStr, sha256Base64 } from './crypto';
 import { looksLikeCipherString } from './app-support';
 import type { Cipher } from './types';
+
+export interface CipherRepairFlags {
+  needsKeyMismatchRepair: boolean;
+  needsUriChecksumRepair: boolean;
+}
 
 async function decryptCipherField(
   value: string | null | undefined,
@@ -9,7 +14,8 @@ async function decryptCipherField(
   userEnc: Uint8Array,
   userMac: Uint8Array,
   canFallbackToUserKey: boolean,
-  onError?: () => void
+  onError?: () => void,
+  onUserKeyFallback?: () => void
 ): Promise<string> {
   if (!value || typeof value !== 'string') return '';
   try {
@@ -19,7 +25,9 @@ async function decryptCipherField(
   }
   if (canFallbackToUserKey) {
     try {
-      return await decryptStr(value, userEnc, userMac);
+      const decrypted = await decryptStr(value, userEnc, userMac);
+      onUserKeyFallback?.();
+      return decrypted;
     } catch {
       // Preserve the old raw fallback for fields that are genuinely unreadable.
     }
@@ -39,7 +47,8 @@ async function decryptCipherObjectFields<T extends Record<string, unknown>>(
   userEnc: Uint8Array,
   userMac: Uint8Array,
   canFallbackToUserKey: boolean,
-  onError?: () => void
+  onError?: () => void,
+  onUserKeyFallback?: () => void
 ): Promise<T | null | undefined> {
   if (!source || typeof source !== 'object') return source;
   const next: Record<string, unknown> = { ...source };
@@ -52,7 +61,8 @@ async function decryptCipherObjectFields<T extends Record<string, unknown>>(
       userEnc,
       userMac,
       canFallbackToUserKey,
-      onError
+      onError,
+      onUserKeyFallback
     );
   }
   return next as T;
@@ -62,13 +72,15 @@ export async function decryptSingleCipher(
   cipher: Cipher,
   userEnc: Uint8Array,
   userMac: Uint8Array,
+  onRepairFlags?: (flags: CipherRepairFlags) => void,
 ): Promise<Cipher> {
   let itemEnc = userEnc;
   let itemMac = userMac;
   let usesItemKey = false;
-  if (cipher.key) {
+  const rawKey = typeof cipher.key === 'string' ? cipher.key.trim() : '';
+  if (rawKey) {
     try {
-      const itemKey = await decryptBw(cipher.key, userEnc, userMac);
+      const itemKey = await decryptBw(rawKey, userEnc, userMac);
       if (itemKey.length >= 64) {
         itemEnc = itemKey.slice(0, 32);
         itemMac = itemKey.slice(32, 64);
@@ -80,12 +92,16 @@ export async function decryptSingleCipher(
   }
 
   const canFallbackToUserKey = usesItemKey;
+  const hasUnusableItemKey = looksLikeCipherString(rawKey) && !usesItemKey;
   let hasDecryptionFailure = false;
+  let needsKeyMismatchRepair = false;
+  let needsUriChecksumRepair = false;
   const onDecryptError = () => { hasDecryptionFailure = true; };
+  const onUserKeyFallback = () => { needsKeyMismatchRepair = true; };
   const decField = (val: string | null | undefined) =>
-    decryptCipherField(val, itemEnc, itemMac, userEnc, userMac, canFallbackToUserKey, onDecryptError);
+    decryptCipherField(val, itemEnc, itemMac, userEnc, userMac, canFallbackToUserKey, onDecryptError, onUserKeyFallback);
   const decObjFields = <T extends Record<string, unknown>>(src: T | null | undefined, flds: readonly string[]) =>
-    decryptCipherObjectFields(src, flds, itemEnc, itemMac, userEnc, userMac, canFallbackToUserKey, onDecryptError);
+    decryptCipherObjectFields(src, flds, itemEnc, itemMac, userEnc, userMac, canFallbackToUserKey, onDecryptError, onUserKeyFallback);
 
   const nextCipher: Cipher = {
     ...cipher,
@@ -94,16 +110,68 @@ export async function decryptSingleCipher(
   };
 
   if (cipher.login) {
+    const checkUriChecksums = !!onRepairFlags && cipher.type === 1 && !hasUnusableItemKey;
     nextCipher.login = {
       ...cipher.login,
       decUsername: await decField(cipher.login.username || ''),
       decPassword: await decField(cipher.login.password || ''),
       decTotp: await decField(cipher.login.totp || ''),
       uris: await Promise.all(
-        (cipher.login.uris || []).map(async (uri) => ({
-          ...uri,
-          decUri: await decField(uri.uri || ''),
-        }))
+        (cipher.login.uris || []).map(async (uri) => {
+          let uriFellBackToUserKey = false;
+          let uriDecryptError = false;
+          const decUri = await decryptCipherField(
+            uri.uri || '',
+            itemEnc,
+            itemMac,
+            userEnc,
+            userMac,
+            canFallbackToUserKey,
+            () => {
+              uriDecryptError = true;
+              onDecryptError();
+            },
+            () => {
+              uriFellBackToUserKey = true;
+              onUserKeyFallback();
+            }
+          );
+
+          if (checkUriChecksums && !needsUriChecksumRepair && uri && typeof uri === 'object') {
+            const rawUri = typeof uri.uri === 'string' ? uri.uri.trim() : '';
+            if (looksLikeCipherString(rawUri)) {
+              const clearUri = decUri.trim();
+              if (clearUri) {
+                if (uriFellBackToUserKey) {
+                  if (!looksLikeCipherString(clearUri)) {
+                    needsUriChecksumRepair = true;
+                  }
+                } else if (!uriDecryptError) {
+                  const rawChecksum = typeof uri.uriChecksum === 'string' ? uri.uriChecksum.trim() : '';
+                  if (!looksLikeCipherString(rawChecksum)) {
+                    needsUriChecksumRepair = true;
+                  } else {
+                    const expectedChecksum = await sha256Base64(clearUri);
+                    let currentChecksumOk = false;
+                    try {
+                      currentChecksumOk = (await decryptStr(rawChecksum, itemEnc, itemMac)) === expectedChecksum;
+                    } catch {
+                      currentChecksumOk = false;
+                    }
+                    if (!currentChecksumOk) {
+                      needsUriChecksumRepair = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          return {
+            ...uri,
+            decUri,
+          };
+        })
       ),
     };
   }
@@ -204,5 +272,9 @@ export async function decryptSingleCipher(
   }
 
   nextCipher.unresolved = hasDecryptionFailure;
+  onRepairFlags?.({
+    needsKeyMismatchRepair,
+    needsUriChecksumRepair,
+  });
   return nextCipher;
 }
