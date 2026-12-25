@@ -470,6 +470,7 @@ function trackD1Queries(db: any) {
         run: wrapExec(() => stmt.run()),
         all: wrapExec(() => stmt.all()),
         first: wrapExec(() => stmt.first()),
+        ...(stmt._batch ? { _batch: wrapExec(() => stmt._batch()) } : {}),
       };
       return wrappedStmt;
     },
