@@ -163,6 +163,7 @@ export default function SettingsPage(props: SettingsPageProps) {
   const [masterPasswordPromptValue, setMasterPasswordPromptValue] = useState('');
   const [masterPasswordPromptSubmitting, setMasterPasswordPromptSubmitting] = useState(false);
   const [selectedLocale, setSelectedLocale] = useState<Locale>(() => getLocale());
+  const [localeSaving, setLocaleSaving] = useState(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
 
   useEffect(() => {
@@ -324,10 +325,14 @@ export default function SettingsPage(props: SettingsPageProps) {
   }
 
   async function changeLocale(next: Locale): Promise<void> {
-    if (next === getLocale()) return;
-    setSelectedLocale(next);
-    await setLocale(next);
-    window.location.reload();
+    if (localeSaving || next === getLocale()) return;
+    setLocaleSaving(true);
+    try {
+      await setLocale(next);
+      window.location.reload();
+    } finally {
+      setLocaleSaving(false);
+    }
   }
 
   function closeTotpManageDialog(): void {
@@ -578,7 +583,8 @@ export default function SettingsPage(props: SettingsPageProps) {
                   <select
                     className="input"
                     value={selectedLocale}
-                    onInput={(e) => void changeLocale((e.currentTarget as HTMLSelectElement).value as Locale)}
+                    disabled={localeSaving}
+                    onInput={(e) => setSelectedLocale((e.currentTarget as HTMLSelectElement).value as Locale)}
                   >
                     {AVAILABLE_LOCALES.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -588,6 +594,14 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </select>
                   <div className="field-help">{t('txt_display_language_help')}</div>
                 </label>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={localeSaving || selectedLocale === getLocale()}
+                  onClick={() => void changeLocale(selectedLocale)}
+                >
+                  {t('txt_save')}
+                </button>
               </section>
             </div>
           )}
