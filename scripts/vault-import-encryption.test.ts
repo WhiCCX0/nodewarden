@@ -241,6 +241,33 @@ test('buildCipherImportPayload rejects unlabelled custom fields with txt_field_l
   );
 });
 
+test('a failed import stops workers from starting more ciphers', async (ctx) => {
+  const { session } = makeSession(47);
+  const ciphers = Array.from({ length: 100 }, (_, i) => ({ type: 2, name: 'Note ' + i }));
+
+  // Keep the failure and the other workers' completions in the same microtask queue.
+  ctx.mock.method(crypto.subtle, 'importKey', async () => ({} as CryptoKey));
+  ctx.mock.method(crypto.subtle, 'sign', async () => new ArrayBuffer(32));
+  let started = 0;
+  ctx.mock.method(crypto.subtle, 'encrypt', async () => {
+    if (++started === 1) throw new Error('item encryption failed');
+    return new ArrayBuffer(16);
+  });
+
+  await assert.rejects(
+    buildVaultImportPayload(
+      session,
+      { ciphers, folders: [], folderRelationships: [] },
+      { folderMode: 'none', targetFolderId: null }
+    ),
+    /item encryption failed/
+  );
+  const atFailure = started;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.ok(atFailure < ciphers.length);
+  assert.equal(started, atFailure);
+});
+
 test('buildVaultImportPayload calls crypto.subtle.importKey at most twice for a multi-item, multi-folder import', async (ctx) => {
   const { session, enc, mac } = makeSession(53);
   const folderCount = 20;
