@@ -883,6 +883,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
           <input
             className="input"
             type="password"
+            autoComplete="current-password"
             value={exportAuthPassword}
             onInput={(e) => setExportAuthPassword((e.currentTarget as HTMLInputElement).value)}
           />
