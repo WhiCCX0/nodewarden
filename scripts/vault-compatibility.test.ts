@@ -437,3 +437,260 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
 });
+
+function trackD1Queries(db: any) {
+  let active = 0;
+  let maxConcurrent = 0;
+  let totalQueries = 0;
+  let roundTrips = 0;
+  const queries: string[] = [];
+
+  const wrappedDb = {
+    ...db,
+    prepare(sql: string) {
+      const stmt = db.prepare(sql);
+      const wrapExec = <T>(fn: () => Promise<T>) => async (): Promise<T> => {
+        if (active === 0) roundTrips += 1;
+        active += 1;
+        totalQueries += 1;
+        queries.push(sql);
+        if (active > maxConcurrent) maxConcurrent = active;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        try {
+          return await fn();
+        } finally {
+          active -= 1;
+        }
+      };
+      const wrappedStmt = {
+        bind(...bound: any[]) {
+          stmt.bind(...bound);
+          return wrappedStmt;
+        },
+        run: wrapExec(() => stmt.run()),
+        all: wrapExec(() => stmt.all()),
+        first: wrapExec(() => stmt.first()),
+        ...(stmt._batch ? { _batch: wrapExec(() => stmt._batch()) } : {}),
+      };
+      return wrappedStmt;
+    },
+  };
+
+  return {
+    db: wrappedDb,
+    reset() {
+      active = 0;
+      maxConcurrent = 0;
+      totalQueries = 0;
+      roundTrips = 0;
+      queries.length = 0;
+    },
+    stats() {
+      return { totalQueries, roundTrips, maxConcurrent, queries: [...queries] };
+    },
+  };
+}
+
+test('unpaginated GET /api/ciphers runs 3 D1 queries in 1 parallel round-trip with byte-identical output for >100 ciphers and deleted filters', async (ctx) => {
+  const f = await fixture(ctx);
+  const validFolderId = '00000000-0000-4000-8000-000000000101';
+  const danglingFolderId = '00000000-0000-4000-8000-000000000199';
+  await f.storage.saveFolder({
+    id: validFolderId,
+    userId: owner,
+    name: await encrypt('Work'),
+    createdAt: revision,
+    updatedAt: revision,
+  });
+
+  // Seed >100 active ciphers (120 total including f.base) plus 2 soft-deleted ciphers.
+  const activeCount = 120;
+  for (let i = 1; i < activeCount; i += 1) {
+    const cipherId = `00000000-0000-4000-8000-${String(1000 + i).padStart(12, '0')}`;
+    await f.storage.saveCipher({
+      ...f.base,
+      id: cipherId,
+      folderId: i % 3 === 0 ? validFolderId : i % 3 === 1 ? danglingFolderId : null,
+      updatedAt: `2026-10-04T00:00:${String(i % 60).padStart(2, '0')}.000Z`,
+    });
+    if (i % 20 === 0) {
+      await f.storage.saveAttachment({
+        id: `00000000-0000-4000-8000-${String(5000 + i).padStart(12, '0')}`,
+        cipherId,
+        fileName: await encrypt(`active-${i}.txt`),
+        key: null,
+        size: 12 + i,
+        sizeName: `${12 + i} B`,
+      });
+    }
+  }
+  await f.storage.saveAttachment(f.attachment);
+  await f.storage.saveAttachment({
+    id: '00000000-0000-4000-8000-000000009999',
+    cipherId: otherId,
+    fileName: await encrypt('other-owner.txt'),
+    key: null,
+    size: 9,
+    sizeName: '9 B',
+  });
+
+  const deletedIds = [
+    '00000000-0000-4000-8000-000000002001',
+    '00000000-0000-4000-8000-000000002002',
+  ];
+  for (const deletedId of deletedIds) {
+    await f.storage.saveCipher({
+      ...f.base,
+      id: deletedId,
+      folderId: validFolderId,
+      deletedAt: revision,
+    });
+    await f.storage.saveAttachment({
+      id: `att-${deletedId}`,
+      cipherId: deletedId,
+      fileName: await encrypt(`deleted-${deletedId}.txt`),
+      key: null,
+      size: 5,
+      sizeName: '5 B',
+    });
+  }
+
+  const tracker = trackD1Queries(f.env.DB);
+  const trackedEnv = { ...f.env, DB: tracker.db };
+  const getCiphers = async (query = '') => {
+    const request = new Request(`https://vault.example.test/api/ciphers${query}`, { method: 'GET' });
+    const response = await handleAuthenticatedRoute(request, trackedEnv, owner, { id: owner } as any, '/api/ciphers', 'GET');
+    assert.ok(response);
+    return response;
+  };
+
+  const buildReferenceJson = async (includeDeleted: boolean) => {
+    const allCiphers = await f.storage.getAllCiphers(owner);
+    const filtered = includeDeleted ? allCiphers : allCiphers.filter((cipher) => !cipher.deletedAt);
+    const attachmentsByCipher = await f.storage.getAttachmentsByCipherIds(filtered.map((cipher) => cipher.id));
+    const validFolderIds = new Set((await f.storage.getAllFolders(owner)).map((folder) => folder.id));
+    const data = filtered.map((cipher) =>
+      cipherToResponse(cipher, attachmentsByCipher.get(cipher.id) || [], {
+        preserveRepairableUris: false,
+        validFolderIds,
+      })
+    );
+    return JSON.stringify({ data, object: 'list', continuationToken: null });
+  };
+
+  for (const [query, includeDeleted, expectedCount] of [
+    ['', false, activeCount],
+    ['?deleted=false', false, activeCount],
+    ['?deleted=true', true, activeCount + deletedIds.length],
+  ] as const) {
+    tracker.reset();
+    const response = await getCiphers(query);
+    const stats = tracker.stats();
+    assert.equal(response.status, 200);
+    assert.equal(stats.totalQueries, 3, `expected 3 D1 queries for ${query || 'default'}`);
+    assert.equal(stats.roundTrips, 1, `expected 1 parallel D1 round-trip for ${query || 'default'}`);
+    assert.equal(stats.maxConcurrent, 3, `expected all 3 queries in flight concurrently for ${query || 'default'}`);
+
+    const actualText = await response.text();
+    const expectedText = await buildReferenceJson(includeDeleted);
+    assert.equal(actualText, expectedText, `JSON output must be byte-identical for ${query || 'default'}`);
+
+    const parsed = JSON.parse(actualText);
+    assert.equal(parsed.data.length, expectedCount);
+    assert.equal(parsed.continuationToken, null);
+    assert.equal(parsed.data.some((item: any) => item.id === otherId), false);
+    assert.equal(parsed.data.some((item: any) => item.folderId === danglingFolderId), false);
+    assert.equal(parsed.data.some((item: any) => item.folderId === validFolderId), true);
+    for (const deletedId of deletedIds) {
+      const deletedEntry = parsed.data.find((item: any) => item.id === deletedId);
+      if (includeDeleted) {
+        assert.ok(deletedEntry);
+        assert.equal(deletedEntry.attachments?.length, 1);
+      } else {
+        assert.equal(deletedEntry, undefined);
+      }
+    }
+  }
+});
+
+test('paginated GET /api/ciphers fetches page attachments and folders in parallel and handles empty pages', async (ctx) => {
+  const f = await fixture(ctx);
+  const validFolderId = '00000000-0000-4000-8000-000000000201';
+  const danglingFolderId = '00000000-0000-4000-8000-000000000299';
+  await f.storage.saveFolder({
+    id: validFolderId,
+    userId: owner,
+    name: await encrypt('Personal'),
+    createdAt: revision,
+    updatedAt: revision,
+  });
+
+  const secondId = '00000000-0000-4000-8000-000000000202';
+  const thirdId = '00000000-0000-4000-8000-000000000203';
+  await f.storage.saveCipher({ ...f.base, folderId: validFolderId, updatedAt: '2026-10-04T00:00:01.000Z' });
+  await f.storage.saveCipher({ ...f.base, id: secondId, folderId: danglingFolderId, updatedAt: '2026-10-04T00:00:02.000Z' });
+  await f.storage.saveCipher({ ...f.base, id: thirdId, folderId: validFolderId, updatedAt: '2026-10-04T00:00:03.000Z' });
+  await f.storage.saveAttachment(f.attachment);
+  await f.storage.saveAttachment({
+    id: '00000000-0000-4000-8000-000000000204',
+    cipherId: secondId,
+    fileName: await encrypt('second.txt'),
+    key: null,
+    size: 11,
+    sizeName: '11 B',
+  });
+  await f.storage.saveAttachment({
+    id: '00000000-0000-4000-8000-000000000205',
+    cipherId: thirdId,
+    fileName: await encrypt('third.txt'),
+    key: null,
+    size: 13,
+    sizeName: '13 B',
+  });
+
+  const tracker = trackD1Queries(f.env.DB);
+  const trackedEnv = { ...f.env, DB: tracker.db };
+  const getPage = async (query: string) => {
+    const request = new Request(`https://vault.example.test/api/ciphers${query}`, { method: 'GET' });
+    const response = await handleAuthenticatedRoute(request, trackedEnv, owner, { id: owner } as any, '/api/ciphers', 'GET');
+    assert.ok(response);
+    return response;
+  };
+
+  tracker.reset();
+  const page1Res = await getPage('?pageSize=2');
+  const page1Stats = tracker.stats();
+  assert.equal(page1Res.status, 200);
+  assert.equal(page1Stats.totalQueries, 3);
+  assert.equal(page1Stats.roundTrips, 2);
+  assert.equal(page1Stats.maxConcurrent, 2);
+
+  const page1 = await page1Res.json() as any;
+  assert.equal(page1.data.length, 2);
+  assert.ok(typeof page1.continuationToken === 'string' && page1.continuationToken.length > 0);
+  assert.equal(page1.data.every((item: any) => item.attachments?.length === 1), true);
+  assert.equal(page1.data.some((item: any) => item.folderId === danglingFolderId), false);
+
+  tracker.reset();
+  const page2Res = await getPage(`?pageSize=2&continuationToken=${encodeURIComponent(page1.continuationToken)}`);
+  const page2Stats = tracker.stats();
+  assert.equal(page2Res.status, 200);
+  assert.equal(page2Stats.totalQueries, 3);
+  assert.equal(page2Stats.roundTrips, 2);
+  assert.equal(page2Stats.maxConcurrent, 2);
+
+  const page2 = await page2Res.json() as any;
+  assert.equal(page2.data.length, 1);
+  assert.equal(page2.continuationToken, null);
+  assert.equal(page2.data[0].attachments?.length, 1);
+  assert.equal(new Set([...page1.data, ...page2.data].map((item: any) => item.id)).size, 3);
+
+  tracker.reset();
+  const emptyRes = await getPage(`?pageSize=2&continuationToken=${encodeURIComponent(btoa('50'))}`);
+  const emptyStats = tracker.stats();
+  assert.equal(emptyRes.status, 200);
+  assert.equal(emptyStats.totalQueries, 2);
+  assert.equal(emptyStats.roundTrips, 2);
+  const emptyPage = await emptyRes.json() as any;
+  assert.deepEqual(emptyPage, { data: [], object: 'list', continuationToken: null });
+});

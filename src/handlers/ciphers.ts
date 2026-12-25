@@ -11,6 +11,7 @@ import {
   CipherDriversLicense,
   CipherPassport,
   Attachment,
+  Folder,
   PasswordHistory,
 } from '../types';
 import { StorageService } from '../services/storage';
@@ -892,6 +893,8 @@ export async function handleGetCiphers(request: Request, env: Env, userId: strin
   const pagination = parsePagination(url);
 
   let filteredCiphers: Cipher[];
+  let attachmentsByCipher: Map<string, Attachment[]>;
+  let folders: Folder[];
   let continuationToken: string | null = null;
   if (pagination) {
     const pageRows = await storage.getCiphersPage(
@@ -903,17 +906,23 @@ export async function handleGetCiphers(request: Request, env: Env, userId: strin
     const hasNext = pageRows.length > pagination.limit;
     filteredCiphers = hasNext ? pageRows.slice(0, pagination.limit) : pageRows;
     continuationToken = hasNext ? encodeContinuationToken(pagination.offset + filteredCiphers.length) : null;
+    [attachmentsByCipher, folders] = await Promise.all([
+      storage.getAttachmentsByCipherIds(filteredCiphers.map((cipher) => cipher.id)),
+      storage.getAllFolders(userId),
+    ]);
   } else {
-    const ciphers = await storage.getAllCiphers(userId);
+    let ciphers: Cipher[];
+    [ciphers, attachmentsByCipher, folders] = await Promise.all([
+      storage.getAllCiphers(userId),
+      storage.getAttachmentsByUserId(userId),
+      storage.getAllFolders(userId),
+    ]);
     filteredCiphers = includeDeleted
       ? ciphers
       : ciphers.filter(c => !c.deletedAt);
   }
 
-  const attachmentsByCipher = await storage.getAttachmentsByCipherIds(
-    filteredCiphers.map((cipher) => cipher.id)
-  );
-  const validFolderIds = new Set((await storage.getAllFolders(userId)).map((folder) => folder.id));
+  const validFolderIds = new Set(folders.map((folder) => folder.id));
 
   // Build responses only for the current page to keep pagination cheap.
   const responseOptions = { ...cipherResponseOptionsForRequest(request), validFolderIds };
