@@ -61,10 +61,25 @@ export async function createFolder(
   return body;
 }
 
-export async function encryptFolderImportName(session: SessionState, name: string): Promise<string> {
+export interface DecodedSessionKeys {
+  enc: Uint8Array;
+  mac: Uint8Array;
+}
+
+export function decodeSessionKeys(session: SessionState): DecodedSessionKeys {
   if (!session.symEncKey || !session.symMacKey) throw new Error('Vault key unavailable');
-  const enc = base64ToBytes(session.symEncKey);
-  const mac = base64ToBytes(session.symMacKey);
+  return {
+    enc: base64ToBytes(session.symEncKey),
+    mac: base64ToBytes(session.symMacKey),
+  };
+}
+
+export async function encryptFolderImportName(
+  session: SessionState,
+  name: string,
+  decodedKeys?: DecodedSessionKeys
+): Promise<string> {
+  const { enc, mac } = decodedKeys ?? decodeSessionKeys(session);
   return encryptBw(new TextEncoder().encode(name), enc, mac);
 }
 
@@ -533,8 +548,13 @@ async function encryptObjectFields(
   mac: Uint8Array
 ): Promise<Record<string, unknown>> {
   const out = stripDecodedObjectFields(existing);
-  for (const [fieldName, draftKey] of entries) {
-    out[fieldName] = await encryptTextValue(String((draft as unknown as Record<string, unknown>)[draftKey] || ''), enc, mac);
+  const encrypted = await Promise.all(
+    entries.map(([, draftKey]) =>
+      encryptTextValue(String((draft as unknown as Record<string, unknown>)[draftKey] || ''), enc, mac)
+    )
+  );
+  for (let i = 0; i < entries.length; i += 1) {
+    out[entries[i][0]] = encrypted[i];
   }
   return out;
 }
@@ -801,25 +821,41 @@ function hasUnlabelledFieldData(field: VaultDraftField): boolean {
     && (!!field.value || field.linkedId != null || Object.keys(field.extra || {}).length > 0);
 }
 
-async function encryptCustomFields(
-  fields: VaultDraftField[],
-  enc: Uint8Array,
-  mac: Uint8Array
-): Promise<Array<Record<string, unknown>>> {
-  const out: Array<Record<string, unknown>> = [];
+function collectValidCustomFields(
+  fields: VaultDraftField[]
+): Array<{ field: VaultDraftField; label: string; fieldType: number }> {
+  const validFields: Array<{ field: VaultDraftField; label: string; fieldType: number }> = [];
   for (const field of fields || []) {
     const label = String(field.label || '').trim();
     if (hasUnlabelledFieldData(field)) throw new Error(t('txt_field_label_is_required'));
     if (!label) continue;
-    out.push({
-      ...cipherFieldMetadata(field.extra || {}).extra,
-      type: parseFieldType(field.type),
-      name: await encryptTextValue(label, enc, mac),
-      value: await encryptTextValue(String(field.value || ''), enc, mac),
-      ...(parseFieldType(field.type) === 3 ? { linkedId: field.linkedId ?? null } : {}),
-    });
+    validFields.push({ field, label, fieldType: parseFieldType(field.type) });
   }
-  return out;
+  return validFields;
+}
+
+async function encryptCustomFields(
+  fields: VaultDraftField[],
+  enc: Uint8Array,
+  mac: Uint8Array,
+  prevalidatedFields?: Array<{ field: VaultDraftField; label: string; fieldType: number }>
+): Promise<Array<Record<string, unknown>>> {
+  const validFields = prevalidatedFields ?? collectValidCustomFields(fields);
+  return Promise.all(
+    validFields.map(async ({ field, label, fieldType }) => {
+      const [name, value] = await Promise.all([
+        encryptTextValue(label, enc, mac),
+        encryptTextValue(String(field.value || ''), enc, mac),
+      ]);
+      return {
+        ...cipherFieldMetadata(field.extra || {}).extra,
+        type: fieldType,
+        name,
+        value,
+        ...(fieldType === 3 ? { linkedId: field.linkedId ?? null } : {}),
+      };
+    })
+  );
 }
 
 async function encryptUris(
@@ -827,7 +863,12 @@ async function encryptUris(
   enc: Uint8Array,
   mac: Uint8Array
 ): Promise<Array<Record<string, unknown>>> {
-  const out: Array<Record<string, unknown>> = [];
+  const deduped: Array<{
+    trimmed: string;
+    preservedExtra: Record<string, unknown>;
+    preservedChecksum: string | null;
+    match: number | null;
+  }> = [];
   const seen = new Set<string>();
   for (const entry of uris || []) {
     const trimmed = String(entry?.uri || '').trim();
@@ -846,15 +887,29 @@ async function encryptUris(
     const preservedChecksum = typeof preservedExtra.uriChecksum === 'string' && looksLikeCipherString(preservedExtra.uriChecksum)
       ? preservedExtra.uriChecksum
       : null;
-    const uriChecksum = preservedChecksum || await encryptTextValue(await sha256Base64(trimmed), enc, mac);
-    out.push({
-      ...preservedExtra,
-      uri: await encryptTextValue(trimmed, enc, mac),
-      uriChecksum,
+    deduped.push({
+      trimmed,
+      preservedExtra,
+      preservedChecksum,
       match: typeof entry?.match === 'number' && Number.isFinite(entry.match) ? entry.match : null,
     });
   }
-  return out;
+  return Promise.all(
+    deduped.map(async ({ trimmed, preservedExtra, preservedChecksum, match }) => {
+      const [uri, uriChecksum] = await Promise.all([
+        encryptTextValue(trimmed, enc, mac),
+        preservedChecksum
+          ? Promise.resolve(preservedChecksum)
+          : sha256Base64(trimmed).then((hash) => encryptTextValue(hash, enc, mac)),
+      ]);
+      return {
+        ...preservedExtra,
+        uri,
+        uriChecksum,
+        match,
+      };
+    })
+  );
 }
 
 function toIsoDateOrNow(value: unknown): string {
@@ -1286,40 +1341,31 @@ export async function repairCipherKeyMismatches(
 async function buildCipherPayload(
   session: SessionState,
   draft: VaultDraft,
-  cipher: Cipher | null
+  cipher: Cipher | null,
+  decodedKeys?: DecodedSessionKeys
 ): Promise<Record<string, unknown>> {
-  if (!session.symEncKey || !session.symMacKey) throw new Error('Vault key unavailable');
-  const userEnc = base64ToBytes(session.symEncKey);
-  const userMac = base64ToBytes(session.symMacKey);
+  const { enc: userEnc, mac: userMac } = decodedKeys ?? decodeSessionKeys(session);
   const keys = await getCipherKeys(cipher, userEnc, userMac);
   const type = Number(draft.type || cipher?.type || 1);
   const now = new Date().toISOString();
 
-  const payload: Record<string, unknown> = {
-    type,
-    favorite: !!draft.favorite,
-    folderId: asNullable(draft.folderId),
-    reprompt: draft.reprompt ? 1 : 0,
-    name: await encryptTextValue(draft.name, keys.enc, keys.mac),
-    notes: await encryptTextValue(draft.notes, keys.enc, keys.mac),
-    login: null,
-    card: null,
-    identity: null,
-    secureNote: null,
-    sshKey: null,
-    bankAccount: null,
-    driversLicense: null,
-    passport: null,
-    fields: await encryptCustomFields(draft.customFields || [], keys.enc, keys.mac),
-    passwordHistory: await encryptPasswordHistory(cipher?.passwordHistory, keys.enc, keys.mac),
-  };
+  const validCustomFields = collectValidCustomFields(draft.customFields || []);
+  const namePromise = encryptTextValue(draft.name, keys.enc, keys.mac);
+  const notesPromise = encryptTextValue(draft.notes, keys.enc, keys.mac);
+  const fieldsPromise = encryptCustomFields(draft.customFields || [], keys.enc, keys.mac, validCustomFields);
+  const passwordHistoryPromise =
+    type === 1
+      ? buildUpdatedPasswordHistory(cipher, draft, keys.enc, keys.mac)
+      : encryptPasswordHistory(cipher?.passwordHistory, keys.enc, keys.mac);
 
-  if (cipher?.id) {
-    payload.id = cipher.id;
-    payload.key = keys.key;
-    // Use the version captured when editing began, even if sync refreshed cipher.
-    payload.lastKnownRevisionDate = draft.revisionDate ?? cipher.revisionDate;
-  }
+  let loginPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let cardPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let identityPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let sshKeyPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let bankAccountPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let driversLicensePromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let passportPromise: Promise<Record<string, unknown> | null> = Promise.resolve(null);
+  let secureNote: Record<string, unknown> | null = null;
 
   if (type === 1) {
     const passwordChanged = String(cipher?.login?.decPassword || '') !== String(draft.loginPassword || '');
@@ -1334,59 +1380,112 @@ async function buildCipherPayload(
     delete existingLogin.decUsername;
     delete existingLogin.decPassword;
     delete existingLogin.decTotp;
-    payload.login = {
+    loginPromise = Promise.all([
+      encryptTextValue(draft.loginUsername, keys.enc, keys.mac),
+      encryptTextValue(draft.loginPassword, keys.enc, keys.mac),
+      encryptTextValue(draft.loginTotp, keys.enc, keys.mac),
+      normalizeFido2Credentials(existingFido2, keys.enc, keys.mac),
+      encryptUris(draft.loginUris || [], keys.enc, keys.mac),
+    ]).then(([username, password, totp, fido2Credentials, uris]) => ({
       ...existingLogin,
-      username: await encryptTextValue(draft.loginUsername, keys.enc, keys.mac),
-      password: await encryptTextValue(draft.loginPassword, keys.enc, keys.mac),
-      totp: await encryptTextValue(draft.loginTotp, keys.enc, keys.mac),
+      username,
+      password,
+      totp,
       passwordRevisionDate: passwordChanged ? now : existingLogin.passwordRevisionDate ?? null,
-      fido2Credentials: await normalizeFido2Credentials(existingFido2, keys.enc, keys.mac),
-      uris: await encryptUris(draft.loginUris || [], keys.enc, keys.mac),
-    };
-    payload.passwordHistory = await buildUpdatedPasswordHistory(cipher, draft, keys.enc, keys.mac);
+      fido2Credentials,
+      uris,
+    }));
   } else if (type === 3) {
-    payload.card = {
+    cardPromise = Promise.all([
+      encryptTextValue(draft.cardholderName, keys.enc, keys.mac),
+      encryptTextValue(draft.cardNumber, keys.enc, keys.mac),
+      encryptTextValue(draft.cardBrand, keys.enc, keys.mac),
+      encryptTextValue(draft.cardExpMonth, keys.enc, keys.mac),
+      encryptTextValue(draft.cardExpYear, keys.enc, keys.mac),
+      encryptTextValue(draft.cardCode, keys.enc, keys.mac),
+    ]).then(([cardholderName, number, brand, expMonth, expYear, code]) => ({
       ...stripDecodedObjectFields(cipher?.card),
-      cardholderName: await encryptTextValue(draft.cardholderName, keys.enc, keys.mac),
-      number: await encryptTextValue(draft.cardNumber, keys.enc, keys.mac),
-      brand: await encryptTextValue(draft.cardBrand, keys.enc, keys.mac),
-      expMonth: await encryptTextValue(draft.cardExpMonth, keys.enc, keys.mac),
-      expYear: await encryptTextValue(draft.cardExpYear, keys.enc, keys.mac),
-      code: await encryptTextValue(draft.cardCode, keys.enc, keys.mac),
-    };
+      cardholderName,
+      number,
+      brand,
+      expMonth,
+      expYear,
+      code,
+    }));
   } else if (type === 4) {
-    payload.identity = {
+    identityPromise = Promise.all([
+      encryptTextValue(draft.identTitle, keys.enc, keys.mac),
+      encryptTextValue(draft.identFirstName, keys.enc, keys.mac),
+      encryptTextValue(draft.identMiddleName, keys.enc, keys.mac),
+      encryptTextValue(draft.identLastName, keys.enc, keys.mac),
+      encryptTextValue(draft.identUsername, keys.enc, keys.mac),
+      encryptTextValue(draft.identCompany, keys.enc, keys.mac),
+      encryptTextValue(draft.identSsn, keys.enc, keys.mac),
+      encryptTextValue(draft.identPassportNumber, keys.enc, keys.mac),
+      encryptTextValue(draft.identLicenseNumber, keys.enc, keys.mac),
+      encryptTextValue(draft.identEmail, keys.enc, keys.mac),
+      encryptTextValue(draft.identPhone, keys.enc, keys.mac),
+      encryptTextValue(draft.identAddress1, keys.enc, keys.mac),
+      encryptTextValue(draft.identAddress2, keys.enc, keys.mac),
+      encryptTextValue(draft.identAddress3, keys.enc, keys.mac),
+      encryptTextValue(draft.identCity, keys.enc, keys.mac),
+      encryptTextValue(draft.identState, keys.enc, keys.mac),
+      encryptTextValue(draft.identPostalCode, keys.enc, keys.mac),
+      encryptTextValue(draft.identCountry, keys.enc, keys.mac),
+    ]).then(([
+      title,
+      firstName,
+      middleName,
+      lastName,
+      username,
+      company,
+      ssn,
+      passportNumber,
+      licenseNumber,
+      email,
+      phone,
+      address1,
+      address2,
+      address3,
+      city,
+      state,
+      postalCode,
+      country,
+    ]) => ({
       ...stripDecodedObjectFields(cipher?.identity),
-      title: await encryptTextValue(draft.identTitle, keys.enc, keys.mac),
-      firstName: await encryptTextValue(draft.identFirstName, keys.enc, keys.mac),
-      middleName: await encryptTextValue(draft.identMiddleName, keys.enc, keys.mac),
-      lastName: await encryptTextValue(draft.identLastName, keys.enc, keys.mac),
-      username: await encryptTextValue(draft.identUsername, keys.enc, keys.mac),
-      company: await encryptTextValue(draft.identCompany, keys.enc, keys.mac),
-      ssn: await encryptTextValue(draft.identSsn, keys.enc, keys.mac),
-      passportNumber: await encryptTextValue(draft.identPassportNumber, keys.enc, keys.mac),
-      licenseNumber: await encryptTextValue(draft.identLicenseNumber, keys.enc, keys.mac),
-      email: await encryptTextValue(draft.identEmail, keys.enc, keys.mac),
-      phone: await encryptTextValue(draft.identPhone, keys.enc, keys.mac),
-      address1: await encryptTextValue(draft.identAddress1, keys.enc, keys.mac),
-      address2: await encryptTextValue(draft.identAddress2, keys.enc, keys.mac),
-      address3: await encryptTextValue(draft.identAddress3, keys.enc, keys.mac),
-      city: await encryptTextValue(draft.identCity, keys.enc, keys.mac),
-      state: await encryptTextValue(draft.identState, keys.enc, keys.mac),
-      postalCode: await encryptTextValue(draft.identPostalCode, keys.enc, keys.mac),
-      country: await encryptTextValue(draft.identCountry, keys.enc, keys.mac),
-    };
+      title,
+      firstName,
+      middleName,
+      lastName,
+      username,
+      company,
+      ssn,
+      passportNumber,
+      licenseNumber,
+      email,
+      phone,
+      address1,
+      address2,
+      address3,
+      city,
+      state,
+      postalCode,
+      country,
+    }));
   } else if (type === 5) {
-    const encryptedFingerprint = await encryptTextValue(draft.sshFingerprint, keys.enc, keys.mac);
-    payload.sshKey = {
+    sshKeyPromise = Promise.all([
+      encryptTextValue(draft.sshPrivateKey, keys.enc, keys.mac),
+      encryptTextValue(draft.sshPublicKey, keys.enc, keys.mac),
+      encryptTextValue(draft.sshFingerprint, keys.enc, keys.mac),
+    ]).then(([privateKey, publicKey, encryptedFingerprint]) => ({
       ...stripDecodedObjectFields(cipher?.sshKey),
-      privateKey: await encryptTextValue(draft.sshPrivateKey, keys.enc, keys.mac),
-      publicKey: await encryptTextValue(draft.sshPublicKey, keys.enc, keys.mac),
+      privateKey,
+      publicKey,
       keyFingerprint: encryptedFingerprint,
       fingerprint: encryptedFingerprint,
-    };
+    }));
   } else if (type === 6) {
-    payload.bankAccount = await encryptObjectFields(
+    bankAccountPromise = encryptObjectFields(
       cipher?.bankAccount,
       [
         ['bankName', 'bankName'],
@@ -1405,7 +1504,7 @@ async function buildCipherPayload(
       keys.mac
     );
   } else if (type === 7) {
-    payload.driversLicense = await encryptObjectFields(
+    driversLicensePromise = encryptObjectFields(
       cipher?.driversLicense,
       [
         ['firstName', 'licenseFirstName'],
@@ -1425,7 +1524,7 @@ async function buildCipherPayload(
       keys.mac
     );
   } else if (type === 8) {
-    payload.passport = await encryptObjectFields(
+    passportPromise = encryptObjectFields(
       cipher?.passport,
       [
         ['surname', 'passportSurname'],
@@ -1447,14 +1546,70 @@ async function buildCipherPayload(
       keys.mac
     );
   } else if (type === 2) {
-    payload.secureNote = { ...stripDecodedObjectFields(cipher?.secureNote), type: 0 };
+    secureNote = { ...stripDecodedObjectFields(cipher?.secureNote), type: 0 };
+  }
+
+  const [
+    name,
+    notes,
+    fields,
+    passwordHistory,
+    login,
+    card,
+    identity,
+    sshKey,
+    bankAccount,
+    driversLicense,
+    passport,
+  ] = await Promise.all([
+    namePromise,
+    notesPromise,
+    fieldsPromise,
+    passwordHistoryPromise,
+    loginPromise,
+    cardPromise,
+    identityPromise,
+    sshKeyPromise,
+    bankAccountPromise,
+    driversLicensePromise,
+    passportPromise,
+  ]);
+
+  const payload: Record<string, unknown> = {
+    type,
+    favorite: !!draft.favorite,
+    folderId: asNullable(draft.folderId),
+    reprompt: draft.reprompt ? 1 : 0,
+    name,
+    notes,
+    login,
+    card,
+    identity,
+    secureNote,
+    sshKey,
+    bankAccount,
+    driversLicense,
+    passport,
+    fields,
+    passwordHistory,
+  };
+
+  if (cipher?.id) {
+    payload.id = cipher.id;
+    payload.key = keys.key;
+    // Use the version captured when editing began, even if sync refreshed cipher.
+    payload.lastKnownRevisionDate = draft.revisionDate ?? cipher.revisionDate;
   }
 
   return payload;
 }
 
-export async function buildCipherImportPayload(session: SessionState, draft: VaultDraft): Promise<Record<string, unknown>> {
-  return buildCipherPayload(session, draft, null);
+export async function buildCipherImportPayload(
+  session: SessionState,
+  draft: VaultDraft,
+  decodedKeys?: DecodedSessionKeys
+): Promise<Record<string, unknown>> {
+  return buildCipherPayload(session, draft, null, decodedKeys);
 }
 
 export async function createCipher(
