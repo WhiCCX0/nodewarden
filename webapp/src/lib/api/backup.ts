@@ -17,6 +17,7 @@ import {
   type AuthedFetch,
 } from './shared';
 import { readResponseBytesWithProgress } from '../download';
+import { ATTACHMENT_TRANSFER_CONCURRENCY, mapWithConcurrency } from '../concurrency';
 import { toBufferSource } from '../crypto';
 import { unzipSync, zipSync } from 'fflate';
 
@@ -247,9 +248,15 @@ export async function buildCompleteAdminBackupExport(
     stageTitle: 'txt_backup_export_progress_fetch_attachments_title',
     stageDetail: 'txt_backup_export_progress_fetch_attachments_detail',
   });
-  for (const attachment of manifest.attachmentBlobs || []) {
-    const bytes = await downloadAdminBackupAttachmentBlob(authedFetch, attachment.blobName, masterPasswordHash);
-    zipped[`attachments/${attachment.cipherId}/${attachment.attachmentId}.bin`] = bytes;
+  const attachmentBlobs = manifest.attachmentBlobs || [];
+  const downloadedBlobs = await mapWithConcurrency(
+    attachmentBlobs,
+    ATTACHMENT_TRANSFER_CONCURRENCY,
+    async (attachment) => downloadAdminBackupAttachmentBlob(authedFetch, attachment.blobName, masterPasswordHash)
+  );
+  for (let index = 0; index < attachmentBlobs.length; index += 1) {
+    const attachment = attachmentBlobs[index];
+    zipped[`attachments/${attachment.cipherId}/${attachment.attachmentId}.bin`] = downloadedBlobs[index];
   }
 
   await onProgress?.({
