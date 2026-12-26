@@ -581,7 +581,7 @@ export default function App() {
     setPasskeyPassword('');
     setUnlockPassword('');
     const initialCacheKey = String(login.profile?.id || login.session.email || '').trim();
-    if (!IS_DEMO_MODE && initialCacheKey) {
+    if (!IS_DEMO_MODE && login.session.accessToken && initialCacheKey) {
       void queryClient.prefetchQuery({
         queryKey: ['profile', initialCacheKey],
         queryFn: () => login.profilePromise,
@@ -595,9 +595,9 @@ export default function App() {
     void (async () => {
       try {
         const hydratedProfile = await login.profilePromise;
-        if (sessionRef.current?.accessToken !== login.session.accessToken) return;
+        if (sessionRef.current !== login.session) return;
         const hydratedCacheKey = String(hydratedProfile?.id || login.session.email || '').trim();
-        if (!IS_DEMO_MODE && hydratedCacheKey && hydratedCacheKey !== initialCacheKey) {
+        if (!IS_DEMO_MODE && login.session.accessToken && hydratedCacheKey && hydratedCacheKey !== initialCacheKey) {
           queryClient.setQueryData(['profile', hydratedCacheKey], hydratedProfile);
         }
         setProfile(hydratedProfile);
@@ -1116,10 +1116,24 @@ export default function App() {
     return request;
   }
 
+  const profileQuery = useQuery({
+    queryKey: ['profile', vaultCacheKey || session?.email],
+    queryFn: () => getProfile(authedFetch),
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken,
+    staleTime: 30_000,
+  });
+  useEffect(() => {
+    if (phase !== 'app' || !session?.accessToken || !profileQuery.data) return;
+    setProfile(profileQuery.data);
+  }, [profileQuery.data]);
+
+  // When the token has no subject, avoid starting a sync under the email
+  // and then immediately repeating it under the server's account ID.
+  const accountKeyReady = !!profile?.id || profileQuery.isError || (profileQuery.isSuccess && !profileQuery.data?.id);
   const vaultCoreQuery = useQuery({
     queryKey: ['vault-core', vaultCacheKey],
     queryFn: () => loadVaultCoreSyncSnapshot(authedFetch, vaultCacheKey),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && !!vaultCacheKey,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && !!vaultCacheKey && accountKeyReady,
     staleTime: 30_000,
   });
   const encryptedVaultCore = vaultCoreQuery.data || cachedVaultCore;
@@ -1130,7 +1144,7 @@ export default function App() {
   const sendsQuery = useQuery({
     queryKey: sendsQueryKey,
     queryFn: () => getSends(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && location === '/sends' && !encryptedSendsFromSync,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && accountKeyReady && location === '/sends' && !encryptedSendsFromSync,
     staleTime: 30_000,
   });
   const encryptedSends = sendsQuery.data || encryptedSendsFromSync;
@@ -1144,17 +1158,6 @@ export default function App() {
     if (!Array.isArray(encryptedSendsFromSync)) return;
     queryClient.setQueryData(sendsQueryKey, encryptedSendsFromSync);
   }, [queryClient, sendsQueryKey, encryptedSendsFromSync]);
-  const profileQuery = useQuery({
-    queryKey: ['profile', vaultCacheKey || session?.email],
-    queryFn: () => getProfile(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken,
-    staleTime: 30_000,
-  });
-  useEffect(() => {
-    if (!profileQuery.data) return;
-    setProfile(profileQuery.data);
-  }, [profileQuery.data]);
-
   const normalizedLocation = normalizeRoutePath(location);
   const isAdmin = isAdminProfile(profile);
   const usersQuery = useQuery({
@@ -1206,7 +1209,7 @@ export default function App() {
   const pendingAuthRequestsQuery = useQuery({
     queryKey: pendingAuthRequestsQueryKey,
     queryFn: () => listPendingAuthRequests(authedFetch, profile?.email || session?.email || ''),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && !!(profile?.email || session?.email),
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && !!session?.symEncKey && !!session?.symMacKey && accountKeyReady && !!(profile?.email || session?.email),
     staleTime: 5_000,
   });
   const pendingAuthRequests = (pendingAuthRequestsQuery.data || []).filter(isPendingAuthRequest);

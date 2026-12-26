@@ -248,7 +248,7 @@ test('route-gated queries stay idle on /vault and fetch on demand per active rou
 });
 
 test('webapp/src/App.tsx wires route gating, profile cache seeding, and device query invalidation', () => {
-  const source = fs.readFileSync(APP_TSX_PATH, 'utf8');
+  const source = fs.readFileSync(APP_TSX_PATH, 'utf8').replace(/\r\n/g, '\n');
 
   // Requirement 1: normalizedLocation computed before usersQuery and not redeclared later.
   const normalizedDeclMatches = source.match(/const normalizedLocation = normalizeRoutePath\(location\);/g) || [];
