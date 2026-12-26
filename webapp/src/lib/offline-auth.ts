@@ -1,4 +1,4 @@
-import { deriveLoginHashLocally, unlockVaultKey } from '@/lib/api/auth';
+import { deriveLoginHashLocally, stripProfileSecrets, unlockVaultKey } from '@/lib/api/auth';
 import type { Profile, SessionState, TokenSuccess } from '@/lib/types';
 
 const OFFLINE_UNLOCK_KEY = 'nodewarden.web.offline-unlock.v1';
@@ -17,12 +17,7 @@ function normalizeEmail(email: string | null | undefined): string {
 }
 
 function stripOfflineProfile(profile: Profile): Profile {
-  return {
-    ...profile,
-    email: normalizeEmail(profile.email),
-    key: '',
-    privateKey: null,
-  };
+  return { ...stripProfileSecrets(profile)!, email: normalizeEmail(profile.email) };
 }
 
 function parseRecord(raw: string | null): OfflineUnlockRecord | null {
@@ -60,7 +55,20 @@ function parseRecord(raw: string | null): OfflineUnlockRecord | null {
 
 function readRecord(): OfflineUnlockRecord | null {
   if (typeof localStorage === 'undefined') return null;
-  return parseRecord(localStorage.getItem(OFFLINE_UNLOCK_KEY));
+  const raw = localStorage.getItem(OFFLINE_UNLOCK_KEY);
+  const record = parseRecord(raw);
+  if (record) {
+    // Older records copied the whole login profile, including nested account keys.
+    const cleaned = JSON.stringify(record);
+    if (cleaned !== raw) {
+      try {
+        localStorage.setItem(OFFLINE_UNLOCK_KEY, cleaned);
+      } catch {
+        // A read-only store must not prevent offline unlock.
+      }
+    }
+  }
+  return record;
 }
 
 export function hasOfflineUnlockRecord(email?: string | null): boolean {
