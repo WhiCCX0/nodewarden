@@ -1,3 +1,4 @@
+import { trimTrailingChar } from '../../shared/trim-trailing';
 import type {
   AuthenticationResponseJSON,
   AuthenticatorTransportFuture,
@@ -68,7 +69,8 @@ function uuidToDotNetGuidBytes(value: string): Uint8Array | null {
 }
 
 function normalizeWebAuthnBase64(value: unknown): string {
-  return String(value || '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const encoded = String(value || '').replace(/\+/g, '-').replace(/\//g, '_');
+  return trimTrailingChar(encoded, '=');
 }
 
 async function importHmacKey(secret: string): Promise<CryptoKey> {
