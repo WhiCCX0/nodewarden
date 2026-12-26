@@ -56,6 +56,11 @@ import {
 import { deriveLoginHash, getPreloginKdfConfig, verifyMasterPassword } from '@/lib/api/auth';
 import type { AuthedFetch } from '@/lib/api/shared';
 import { downloadBytesAsFile } from '@/lib/download';
+import {
+  ATTACHMENT_TRANSFER_CONCURRENCY,
+  createConcurrentUploadProgressTracker,
+  mapWithConcurrency,
+} from '@/lib/concurrency';
 import type { Cipher, Folder as VaultFolder, Profile, Send, SendDraft, SessionState, VaultDraft } from '@/lib/types';
 
 type Notify = (type: 'success' | 'error' | 'warning', text: string) => void;
@@ -433,42 +438,73 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
 
       const initialCiphers = (((await refetchCiphers()) as { data?: Cipher[] | undefined })?.data) || [];
       const cipherById = new Map(initialCiphers.map((cipher) => [String(cipher.id || ''), cipher]));
-      const failed: Array<{ fileName: string; reason: string }> = [];
-      let imported = 0;
+      const failedByIndex = new Map<number, { fileName: string; reason: string }>();
+      const validJobs: Array<{
+        originalIndex: number;
+        name: string;
+        targetCipherId: string;
+        file: File;
+        cipher: Cipher | null;
+      }> = [];
 
-      for (const attachment of attachments) {
+      for (let index = 0; index < attachments.length; index += 1) {
+        const attachment = attachments[index];
         const sourceId = String(attachment.sourceCipherId || '').trim();
         const sourceIndex = Number(attachment.sourceCipherIndex);
         const byId = sourceId ? idMaps.bySourceId.get(sourceId) : null;
         const byIndex = Number.isFinite(sourceIndex) ? idMaps.byIndex.get(sourceIndex) : null;
         const targetCipherId = byId || byIndex || null;
+        const name = String(attachment.fileName || '').trim() || 'attachment.bin';
         if (!targetCipherId) {
-          failed.push({
-            fileName: String(attachment.fileName || '').trim() || 'attachment.bin',
+          failedByIndex.set(index, {
+            fileName: name,
             reason: t('txt_import_attachment_target_not_found'),
           });
           continue;
         }
 
-        const name = String(attachment.fileName || '').trim() || 'attachment.bin';
         const fileBytes = Uint8Array.from(attachment.bytes);
         const file = new File([fileBytes], name, { type: 'application/octet-stream' });
         const cipher = cipherById.get(targetCipherId) || null;
+        validJobs.push({ originalIndex: index, name, targetCipherId, file, cipher });
+      }
+
+      let imported = 0;
+      if (validJobs.length > 0) {
+        const progressTracker = createConcurrentUploadProgressTracker(validJobs.length, ({ activeName, percent }) => {
+          setUploadingAttachmentName(activeName);
+          setAttachmentUploadPercent(percent);
+        });
         try {
-          setUploadingAttachmentName(name);
-          setAttachmentUploadPercent(0);
-          await uploadCipherAttachment(importAuthedFetch, session, targetCipherId, file, cipher, setAttachmentUploadPercent);
-          imported += 1;
-        } catch (error) {
-          failed.push({
-            fileName: name,
-            reason: error instanceof Error ? error.message : t('txt_upload_attachment_failed'),
+          await mapWithConcurrency(validJobs, ATTACHMENT_TRANSFER_CONCURRENCY, async (job, jobIndex) => {
+            progressTracker.start(jobIndex, job.name);
+            try {
+              await uploadCipherAttachment(
+                importAuthedFetch,
+                session,
+                job.targetCipherId,
+                job.file,
+                job.cipher,
+                (percent) => progressTracker.update(jobIndex, percent)
+              );
+              imported += 1;
+            } catch (error) {
+              failedByIndex.set(job.originalIndex, {
+                fileName: job.name,
+                reason: error instanceof Error ? error.message : t('txt_upload_attachment_failed'),
+              });
+            } finally {
+              progressTracker.finish(jobIndex);
+            }
           });
         } finally {
-          setUploadingAttachmentName('');
-          setAttachmentUploadPercent(null);
+          progressTracker.reset();
         }
       }
+
+      const failed = Array.from(failedByIndex.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([, entry]) => entry);
 
       await refetchCiphers();
       return { total: attachments.length, imported, failed };
@@ -1156,8 +1192,14 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         const zipAttachments = async (): Promise<ZipAttachmentEntry[]> => {
           const userEnc = base64ToBytes(session.symEncKey!);
           const userMac = base64ToBytes(session.symMacKey!);
-          const out: ZipAttachmentEntry[] = [];
           const activeCiphers = rawCiphers.filter((cipher) => !cipher.deletedDate && !(cipher as { organizationId?: unknown }).organizationId);
+          const jobs: Array<{
+            cipherId: string;
+            attachmentId: string;
+            attachment: NonNullable<Cipher['attachments']>[number];
+            itemEnc: Uint8Array;
+            itemMac: Uint8Array;
+          }> = [];
 
           for (const cipher of activeCiphers) {
             const cipherId = String(cipher.id || '').trim();
@@ -1183,6 +1225,14 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
             for (const attachment of attachments) {
               const attachmentId = String(attachment?.id || '').trim();
               if (!attachmentId) continue;
+              jobs.push({ cipherId, attachmentId, attachment, itemEnc, itemMac });
+            }
+          }
+
+          return mapWithConcurrency(
+            jobs,
+            ATTACHMENT_TRANSFER_CONCURRENCY,
+            async ({ cipherId, attachmentId, attachment, itemEnc, itemMac }) => {
               const info = await getAttachmentDownloadInfo(authedFetch, cipherId, attachmentId);
               const fileResp = await fetch(info.url, { cache: 'no-store' });
               if (!fileResp.ok) throw new Error(`Failed to download attachment ${attachmentId}`);
@@ -1214,10 +1264,9 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
                 }
               }
 
-              out.push({ cipherId, fileName, bytes: plainBytes });
+              return { cipherId, fileName, bytes: plainBytes };
             }
-          }
-          return out;
+          );
         };
 
         const getNodeWardenAttachmentRecords = async () => {
