@@ -53,19 +53,21 @@ function parseRecord(raw: string | null): OfflineUnlockRecord | null {
   }
 }
 
+function writeRecord(record: OfflineUnlockRecord, previous?: string | null): void {
+  const serialized = JSON.stringify(record);
+  if (serialized !== previous) localStorage.setItem(OFFLINE_UNLOCK_KEY, serialized);
+}
+
 function readRecord(): OfflineUnlockRecord | null {
   if (typeof localStorage === 'undefined') return null;
   const raw = localStorage.getItem(OFFLINE_UNLOCK_KEY);
   const record = parseRecord(raw);
   if (record) {
     // Older records copied the whole login profile, including nested account keys.
-    const cleaned = JSON.stringify(record);
-    if (cleaned !== raw) {
-      try {
-        localStorage.setItem(OFFLINE_UNLOCK_KEY, cleaned);
-      } catch {
-        // A read-only store must not prevent offline unlock.
-      }
+    try {
+      writeRecord(record, raw);
+    } catch {
+      // A read-only store must not prevent offline unlock.
     }
   }
   return record;
@@ -113,7 +115,7 @@ export function saveOfflineUnlockRecord(args: {
     kdfIterations,
     savedAt: Date.now(),
   };
-  localStorage.setItem(OFFLINE_UNLOCK_KEY, JSON.stringify(record));
+  writeRecord(record);
 }
 
 export function clearOfflineUnlockRecord(): void {

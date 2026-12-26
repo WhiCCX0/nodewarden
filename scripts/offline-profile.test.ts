@@ -46,6 +46,10 @@ test('session, profile and offline snapshots exclude transient credentials and n
   assert.equal(loadOfflineProfileSnapshot('different@example.test'), null);
 
   data.set(name, JSON.stringify({ ...record, profile: { ...record.profile, accountKeys: profile.accountKeys } }));
+  const denied = t.mock.method(localStorage, 'setItem', () => { throw new Error('read-only'); });
+  assert.equal(loadOfflineProfileSnapshot(email)?.id, profile.id);
+  assert.equal(denied.mock.callCount(), 1);
+  denied.mock.restore();
   const unlocked = await unlockOfflineVaultWithMasterKey(session, null, master);
   assert.equal(unlocked.session.symEncKey, Buffer.from(keys.slice(0, 32)).toString('base64'));
   assert.equal(unlocked.session.symMacKey, Buffer.from(keys.slice(32)).toString('base64'));
@@ -53,6 +57,9 @@ test('session, profile and offline snapshots exclude transient credentials and n
   assert.equal(unlocked.session.refreshToken, undefined);
   assert.equal(unlocked.profile.accountKeys, undefined);
   assert.deepEqual(JSON.parse(data.get(name)!), record);
+  const writes = t.mock.method(localStorage, 'setItem');
+  assert.equal(loadOfflineProfileSnapshot(email)?.id, profile.id);
+  assert.equal(writes.mock.callCount(), 0);
   clearOfflineUnlockRecord();
   assert.equal(loadOfflineProfileSnapshot(email), null);
 });
