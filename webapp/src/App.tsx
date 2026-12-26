@@ -580,6 +580,14 @@ export default function App() {
     setTotpCode('');
     setPasskeyPassword('');
     setUnlockPassword('');
+    const initialCacheKey = String(login.profile?.id || login.session.email || '').trim();
+    if (!IS_DEMO_MODE && initialCacheKey) {
+      void queryClient.prefetchQuery({
+        queryKey: ['profile', initialCacheKey],
+        queryFn: () => login.profilePromise,
+        staleTime: 30_000,
+      });
+    }
     setPhase('app');
     if (location === '/' || location === '/login' || location === '/register' || location === '/lock') {
       navigate('/vault');
@@ -588,6 +596,10 @@ export default function App() {
       try {
         const hydratedProfile = await login.profilePromise;
         if (sessionRef.current?.accessToken !== login.session.accessToken) return;
+        const hydratedCacheKey = String(hydratedProfile?.id || login.session.email || '').trim();
+        if (!IS_DEMO_MODE && hydratedCacheKey && hydratedCacheKey !== initialCacheKey) {
+          queryClient.setQueryData(['profile', hydratedCacheKey], hydratedProfile);
+        }
         setProfile(hydratedProfile);
       } catch {
         // Keep the in-memory transient profile for the current session.
@@ -1143,36 +1155,42 @@ export default function App() {
     setProfile(profileQuery.data);
   }, [profileQuery.data]);
 
+  const normalizedLocation = normalizeRoutePath(location);
   const isAdmin = isAdminProfile(profile);
   const usersQuery = useQuery({
     queryKey: ['admin-users', vaultCacheKey],
     queryFn: () => listAdminUsers(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && vaultInitialDecryptDone,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && vaultInitialDecryptDone && normalizedLocation === '/admin',
     staleTime: 30_000,
   });
   const invitesQuery = useQuery({
     queryKey: ['admin-invites', vaultCacheKey],
     queryFn: () => listAdminInvites(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && vaultInitialDecryptDone,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && vaultInitialDecryptDone && normalizedLocation === '/admin',
     staleTime: 30_000,
   });
   const twoFactorStatusQuery = useQuery({
     queryKey: ['two-factor-status', vaultCacheKey || session?.email],
     queryFn: () => getTwoFactorProviderStatus(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && vaultInitialDecryptDone,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && vaultInitialDecryptDone && normalizedLocation === SETTINGS_ACCOUNT_ROUTE,
     staleTime: 30_000,
   });
   const authorizedDevicesQuery = useQuery({
     queryKey: ['authorized-devices', vaultCacheKey || session?.email],
     queryFn: () => getAuthorizedDevices(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && vaultInitialDecryptDone,
+    enabled:
+      !IS_DEMO_MODE
+      && phase === 'app'
+      && !!session?.accessToken
+      && vaultInitialDecryptDone
+      && (normalizedLocation === DEVICE_MANAGEMENT_ROUTE || normalizedLocation === LEGACY_DEVICE_MANAGEMENT_ROUTE),
     staleTime: 30_000,
   });
   const domainRulesQueryKey = useMemo(() => ['domain-rules', vaultCacheKey || session?.email] as const, [vaultCacheKey, session?.email]);
   const domainRulesQuery = useQuery({
     queryKey: domainRulesQueryKey,
     queryFn: () => getDomainRules(authedFetch),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && vaultInitialDecryptDone,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && vaultInitialDecryptDone && normalizedLocation === SETTINGS_DOMAIN_RULES_ROUTE,
     staleTime: 30_000,
   });
 
@@ -1913,7 +1931,7 @@ export default function App() {
 
   refreshAuthorizedDevicesRef.current = async () => {
     if (!vaultInitialDecryptDone) return;
-    await authorizedDevicesQuery.refetch();
+    await queryClient.invalidateQueries({ queryKey: ['authorized-devices', vaultCacheKey || session?.email] });
   };
   refreshPendingAuthRequestsRef.current = async () => {
     if (!vaultInitialDecryptDone || !(profile?.email || session?.email)) return;
@@ -1926,7 +1944,6 @@ export default function App() {
   const trimmedHashPath = hashPathOnly.replace(/^\/+/, '').replace(/\/+$/, '');
   const normalizedHashPath = trimmedHashPath ? `/${trimmedHashPath}` : '/';
   const isImportHashRoute = IMPORT_ROUTE_ALIASES.has(normalizedHashPath);
-  const normalizedLocation = normalizeRoutePath(location);
   const routeLocation = hashPath.startsWith('/') ? normalizedHashPath : normalizedLocation;
   const effectiveLocation = routeLocation;
   const publicSendMatch = effectiveLocation.match(/^\/send\/([^/]+)(?:\/([^/]+))?\/?$/i);
